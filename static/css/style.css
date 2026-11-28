@@ -136,10 +136,24 @@ a {
     font-size: 17px;
 }
 
-.nav-link-custom:hover,
-.nav-link-custom.active {
+/* Survol des liens */
+.nav-link-custom:hover {
     color: var(--primary);
     background: var(--surface-soft);
+}
+
+/* Page actuellement sélectionnée */
+.nav-link-custom.active {
+    color: var(--primary) !important;
+    background: var(--surface-soft) !important;
+    font-weight: 700;
+    border-left: 4px solid var(--primary);
+    padding-left: 12px;
+}
+
+/* Icône du lien actif */
+.nav-link-custom.active i {
+    color: var(--primary);
 }
 
 .sidebar-bottom {
@@ -462,4 +476,12 @@ hr {
 
 .nav-link-custom.active i {
     color: white;
+}
+/* Titre de la page actuelle dans la barre supérieure */
+.current-page-title {
+    display: block;
+    color: var(--text) !important;
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.4;
 }
