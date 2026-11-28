@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'users',
+    'drf_spectacular',
     'documents',
 ]
 
@@ -143,3 +144,37 @@ LOGIN_REDIRECT_URL = "mes_emprunts"
 LOGOUT_REDIRECT_URL = "login"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# ==========================================
+# CONFIGURATION DJANGO REST FRAMEWORK
+# ==========================================
+
+REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+
+    "DEFAULT_PAGINATION_CLASS":
+        "rest_framework.pagination.PageNumberPagination",
+
+    "PAGE_SIZE": 10,
+}
+
+
+# ==========================================
+# CONFIGURATION DOCUMENTATION OPENAPI
+# ==========================================
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "API Bibliothèque Numérique",
+    "DESCRIPTION": """
+    API REST de gestion et de consultation
+    du catalogue de la Bibliothèque Numérique.
+
+    Fonctionnalités :
+    - Consultation des documents.
+    - Recherche par titre et auteur.
+    - Filtrage par catégorie, année et type.
+    - Consultation des détails d'un document.
+    - Pagination des résultats.
+    """,
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+}
