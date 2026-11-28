@@ -11,6 +11,23 @@ class DocumentSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    type_document_display = serializers.CharField(
+        source="get_type_document_display",
+        read_only=True
+    )
+
+    image = serializers.ImageField(
+        read_only=True
+    )
+
+    nombre_exemplaires = serializers.IntegerField(
+        read_only=True
+    )
+
+    exemplaires_disponibles = serializers.IntegerField(
+        read_only=True
+    )
+
     class Meta:
         model = Document
 
@@ -21,6 +38,10 @@ class DocumentSerializer(serializers.ModelSerializer):
             "isbn",
             "annee_publication",
             "type_document",
+            "type_document_display",
             "description",
             "categorie",
+            "image",
+            "nombre_exemplaires",
+            "exemplaires_disponibles",
         ]
