@@ -1,74 +1,230 @@
 
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ document.titre }} - Bibliothèque Numérique</title>
+{% extends "base.html" %}
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-          rel="stylesheet">
+{% block title %}{{ document.titre }} - Bibliothèque Numérique{% endblock %}
 
-    <style>
-        body {
-            background-color: #f5f7fb;
+{% block page_heading %}Détails du document{% endblock %}
+
+{% block extra_css %}
+<style>
+    .document-detail-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+    }
+
+    .book-cover-container {
+        background: var(--surface-soft);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px;
+        min-height: 300px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .book-cover {
+        width: 100%;
+        max-height: 440px;
+        object-fit: contain;
+        border-radius: 9px;
+    }
+
+    .cover-placeholder {
+        text-align: center;
+        color: var(--text);
+        opacity: 0.65;
+    }
+
+    .cover-placeholder i {
+        font-size: 4rem;
+        display: block;
+        margin-bottom: 12px;
+        color: var(--primary);
+    }
+
+    .document-type {
+        display: inline-block;
+        padding: 7px 13px;
+        background: rgba(25, 135, 84, 0.14);
+        color: var(--primary);
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+
+    .document-title {
+        color: var(--text);
+        font-size: clamp(1.6rem, 3vw, 2.2rem);
+        font-weight: 700;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+    }
+
+    .document-author {
+        color: var(--text);
+        opacity: 0.7;
+        font-size: 1.1rem;
+    }
+
+    .detail-divider {
+        border-color: var(--border);
+        opacity: 1;
+        margin: 24px 0;
+    }
+
+    .detail-section-title {
+        color: var(--text);
+        font-size: 1.1rem;
+        font-weight: 650;
+        margin-bottom: 18px;
+    }
+
+    .info-item {
+        margin-bottom: 14px;
+        color: var(--text);
+        overflow-wrap: anywhere;
+    }
+
+    .info-label {
+        color: var(--text);
+        opacity: 0.65;
+        font-weight: 600;
+    }
+
+    .description {
+        color: var(--text);
+        opacity: 0.8;
+        line-height: 1.8;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+
+    .availability-box {
+        background: var(--surface-soft);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+        height: 100%;
+    }
+
+    .availability-label {
+        color: var(--text);
+        opacity: 0.7;
+        font-size: 0.85rem;
+    }
+
+    .availability-number {
+        color: var(--text);
+        font-size: 1.8rem;
+        font-weight: 700;
+        margin: 5px 0 0;
+    }
+
+    .available-number {
+        color: #35b779;
+    }
+
+    .detail-action,
+    .detail-action:link,
+    .detail-action:visited {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 46px;
+        padding: 11px 18px;
+        border: 1px solid var(--primary);
+        border-radius: 9px;
+        background: var(--primary);
+        color: #ffffff !important;
+        text-decoration: none !important;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.4;
+        text-align: center;
+        transition: background 0.2s ease;
+    }
+
+    .detail-action:hover,
+    .detail-action:focus {
+        background: var(--primary-hover);
+        border-color: var(--primary-hover);
+        color: #ffffff !important;
+    }
+
+    .detail-action i {
+        flex-shrink: 0;
+    }
+
+    .detail-back-btn,
+    .detail-back-btn:link,
+    .detail-back-btn:visited {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 42px;
+        padding: 9px 15px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--surface);
+        color: var(--text) !important;
+        text-decoration: none !important;
+        font-size: 14px;
+        font-weight: 600;
+        transition: background 0.2s ease;
+    }
+
+    .detail-back-btn:hover {
+        background: var(--surface-soft);
+    }
+
+    .detail-unavailable {
+        width: 100%;
+        min-height: 46px;
+        border-radius: 9px;
+        font-weight: 600;
+    }
+
+    @media (max-width: 576px) {
+        .document-detail-card .card-body {
+            padding: 18px !important;
         }
 
-        .navbar {
-            background-color: #212529;
+        .book-cover-container {
+            min-height: 230px;
         }
 
-        .book-cover {
+        .detail-back-btn {
             width: 100%;
-            max-height: 420px;
-            object-fit: contain;
-            background-color: #e9edf5;
-            border-radius: 10px;
-            padding: 15px;
         }
+    }
+</style>
+{% endblock %}
 
-        .detail-card {
-            border: none;
-            border-radius: 14px;
-            overflow: hidden;
-        }
+{% block content %}
 
-        .info-label {
-            color: #6c757d;
-            font-weight: 600;
-        }
-
-        .description {
-            line-height: 1.8;
-            white-space: pre-line;
-        }
-    </style>
-</head>
-
-<body>
-
-<nav class="navbar navbar-dark">
-    <div class="container">
-        <a class="navbar-brand fw-bold" href="{% url 'catalogue' %}">
-            📚 Bibliothèque Numérique
-        </a>
-    </div>
-</nav>
-
-<main class="container py-4 py-md-5">
-
-    <a href="{% url 'catalogue' %}"
-       class="btn btn-outline-secondary mb-4">
-        ← Retour au catalogue
+<div class="mb-4">
+    <a href="{% url 'catalogue' %}" class="detail-back-btn">
+        <i class="bi bi-arrow-left"></i>
+        Retour au catalogue
     </a>
+</div>
 
-    <div class="card detail-card shadow-sm">
-        <div class="card-body p-3 p-md-4 p-lg-5">
+<div class="document-detail-card">
+    <div class="card-body p-3 p-md-4 p-lg-5">
 
-            <div class="row g-4 g-lg-5">
+        <div class="row g-4 g-lg-5">
 
-                <!-- Couverture -->
-                <div class="col-12 col-md-5">
+            <!-- Couverture -->
+            <div class="col-12 col-md-5">
+
+                <div class="book-cover-container">
 
                     {% if document.image %}
                         <img
@@ -77,108 +233,124 @@
                             alt="Couverture de {{ document.titre }}"
                         >
                     {% else %}
-                        <div class="book-cover d-flex align-items-center justify-content-center">
-                            <div class="text-center text-secondary">
-                                <div style="font-size: 4rem;">📖</div>
-                                <p>Couverture indisponible</p>
-                            </div>
+                        <div class="cover-placeholder">
+                            <i class="bi bi-book-half"></i>
+                            <p class="mb-0">Couverture indisponible</p>
                         </div>
-                    {% endif %}
-
-                </div>
-
-                <!-- Informations -->
-                <div class="col-12 col-md-7">
-
-                    <span class="badge bg-primary mb-3">
-                        {{ document.type_document }}
-                    </span>
-
-                    <h1 class="fw-bold mb-3">
-                        {{ document.titre }}
-                    </h1>
-
-                    <p class="text-secondary fs-5">
-                        {{ document.auteur }}
-                    </p>
-
-                    <hr>
-
-                    <h4 class="mb-3">Informations du document</h4>
-
-                    <p>
-                        <span class="info-label">ISBN :</span>
-                        {{ document.isbn|default:"Non renseigné" }}
-                    </p>
-
-                    <p>
-                        <span class="info-label">Année de publication :</span>
-                        {{ document.annee_publication }}
-                    </p>
-
-                    <p>
-                        <span class="info-label">Catégorie :</span>
-                        {{ document.categorie.nom }}
-                    </p>
-
-                    <hr>
-
-                    <h4 class="mb-3">Description</h4>
-
-                    <p class="description text-secondary">
-                        {{ document.description|default:"Aucune description disponible." }}
-                    </p>
-
-                    <hr>
-
-                    <!-- Disponibilité -->
-                    <h4 class="mb-3">Disponibilité</h4>
-
-                    <div class="row g-3 mb-4">
-
-                        <div class="col-6">
-                            <div class="p-3 bg-light rounded">
-                                <small class="text-secondary">
-                                    Nombre d'exemplaires
-                                </small>
-                                <h3 class="fw-bold mb-0">
-                                    {{ exemplaires.count }}
-                                </h3>
-                            </div>
-                        </div>
-
-                        <div class="col-6">
-                            <div class="p-3 bg-light rounded">
-                                <small class="text-secondary">
-                                    Disponibles
-                                </small>
-                                <h3 class="fw-bold text-success mb-0">
-                                    {{ disponibles }}
-                                </h3>
-                            </div>
-                        </div>
-
-                    </div>
-
-                    {% if disponibles > 0 %}
-                        <a href="{% url 'demander_emprunt' %}"
-                           class="btn btn-success btn-lg w-100">
-                            Demander un emprunt
-                        </a>
-                    {% else %}
-                        <button class="btn btn-secondary btn-lg w-100" disabled>
-                            Aucun exemplaire disponible
-                        </button>
                     {% endif %}
 
                 </div>
 
             </div>
 
+            <!-- Informations du document -->
+            <div class="col-12 col-md-7">
+
+                <span class="document-type mb-3">
+                    {{ document.type_document }}
+                </span>
+
+                <h1 class="document-title mt-3 mb-3">
+                    {{ document.titre }}
+                </h1>
+
+                <p class="document-author">
+                    <i class="bi bi-person me-2"></i>
+                    {{ document.auteur }}
+                </p>
+
+                <hr class="detail-divider">
+
+                <!-- Informations bibliographiques -->
+                <h4 class="detail-section-title">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Informations du document
+                </h4>
+
+                <p class="info-item">
+                    <span class="info-label">ISBN :</span>
+                    {{ document.isbn|default:"Non renseigné" }}
+                </p>
+
+                <p class="info-item">
+                    <span class="info-label">Année de publication :</span>
+                    {{ document.annee_publication }}
+                </p>
+
+                <p class="info-item">
+                    <span class="info-label">Catégorie :</span>
+                    {{ document.categorie.nom }}
+                </p>
+
+                <hr class="detail-divider">
+
+                <!-- Description -->
+                <h4 class="detail-section-title">
+                    <i class="bi bi-card-text me-2"></i>
+                    Description
+                </h4>
+
+                <p class="description">
+                    {{ document.description|default:"Aucune description disponible." }}
+                </p>
+
+                <hr class="detail-divider">
+
+                <!-- Disponibilité -->
+                <h4 class="detail-section-title">
+                    <i class="bi bi-box-seam me-2"></i>
+                    Disponibilité
+                </h4>
+
+                <div class="row g-3 mb-4">
+
+                    <div class="col-6">
+                        <div class="availability-box">
+                            <div class="availability-label">
+                                Nombre d'exemplaires
+                            </div>
+
+                            <h3 class="availability-number">
+                                {{ exemplaires.count }}
+                            </h3>
+                        </div>
+                    </div>
+
+                    <div class="col-6">
+                        <div class="availability-box">
+                            <div class="availability-label">
+                                Disponibles
+                            </div>
+
+                            <h3 class="availability-number available-number">
+                                {{ disponibles }}
+                            </h3>
+                        </div>
+                    </div>
+
+                </div>
+
+                {% if disponibles > 0 %}
+
+                    <a href="{% url 'demander_emprunt' %}" class="detail-action">
+                        <i class="bi bi-journal-plus"></i>
+                        <span>Demander un emprunt</span>
+                    </a>
+
+                {% else %}
+
+                    <button class="btn btn-secondary detail-unavailable" disabled>
+                        <i class="bi bi-lock me-2"></i>
+                        Aucun exemplaire disponible
+                    </button>
+
+                {% endif %}
+
+            </div>
+
         </div>
+
     </div>
+</div>
 
-</main>
-
-</body>
-</html>
+{% endblock %}
