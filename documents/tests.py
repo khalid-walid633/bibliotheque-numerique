@@ -1,17 +1,35 @@
 
+from datetime import timedelta
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils import timezone
 
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Categorie, Document, Exemplaire
+from .models import (
+    Categorie,
+    Document,
+    Exemplaire,
+    Emprunt,
+    Penalite,
+    ParametresBibliotheque,
+)
 
+
+User = get_user_model()
+
+
+# ============================================================
+# TESTS API DU CATALOGUE
+# ============================================================
 
 class DocumentAPITests(APITestCase):
 
     def setUp(self):
 
-        # Création des catégories
         self.categorie_info = Categorie.objects.create(
             nom="Informatique",
             description="Documents informatiques"
@@ -22,7 +40,6 @@ class DocumentAPITests(APITestCase):
             description="Documents scientifiques"
         )
 
-        # Création des documents
         self.document_python = Document.objects.create(
             titre="Python avance",
             auteur="Alice Martin",
@@ -53,7 +70,6 @@ class DocumentAPITests(APITestCase):
             categorie=self.categorie_science
         )
 
-        # Création des exemplaires
         Exemplaire.objects.create(
             code_inventaire="TEST-EX-001",
             etat=Exemplaire.Etat.DISPONIBLE,
@@ -74,24 +90,12 @@ class DocumentAPITests(APITestCase):
 
         self.url_liste = reverse("api_documents")
 
-    # ---------------------------------
-    # TEST 1 : Liste des documents
-    # ---------------------------------
-
     def test_liste_documents(self):
 
         response = self.client.get(self.url_liste)
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_200_OK
-        )
-
+        self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 3)
-
-    # ---------------------------------
-    # TEST 2 : Recherche générale
-    # ---------------------------------
 
     def test_recherche_generale(self):
 
@@ -102,15 +106,10 @@ class DocumentAPITests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 1)
-
         self.assertEqual(
             response.data["results"][0]["titre"],
             "Python avance"
         )
-
-    # ---------------------------------
-    # TEST 3 : Filtrage par auteur
-    # ---------------------------------
 
     def test_filtrage_par_auteur(self):
 
@@ -122,10 +121,6 @@ class DocumentAPITests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 1)
 
-    # ---------------------------------
-    # TEST 4 : Filtrage par catégorie
-    # ---------------------------------
-
     def test_filtrage_par_categorie(self):
 
         response = self.client.get(
@@ -135,10 +130,6 @@ class DocumentAPITests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 2)
-
-    # ---------------------------------
-    # TEST 5 : Filtrage par année
-    # ---------------------------------
 
     def test_filtrage_par_annee(self):
 
@@ -150,10 +141,6 @@ class DocumentAPITests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 2)
 
-    # ---------------------------------
-    # TEST 6 : Filtrage par type
-    # ---------------------------------
-
     def test_filtrage_par_type(self):
 
         response = self.client.get(
@@ -163,10 +150,6 @@ class DocumentAPITests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 1)
-
-    # ---------------------------------
-    # TEST 7 : Recherche DRF
-    # ---------------------------------
 
     def test_recherche_drf(self):
 
@@ -178,10 +161,6 @@ class DocumentAPITests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 1)
 
-    # ---------------------------------
-    # TEST 8 : Pagination
-    # ---------------------------------
-
     def test_pagination(self):
 
         response = self.client.get(
@@ -192,12 +171,7 @@ class DocumentAPITests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 3)
         self.assertEqual(len(response.data["results"]), 2)
-
         self.assertIsNotNone(response.data["next"])
-
-    # ---------------------------------
-    # TEST 9 : Détail d'un document
-    # ---------------------------------
 
     def test_detail_document(self):
 
@@ -209,30 +183,10 @@ class DocumentAPITests(APITestCase):
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 200)
-
-        self.assertEqual(
-            response.data["titre"],
-            "Python avance"
-        )
-
-        self.assertEqual(
-            response.data["categorie"],
-            "Informatique"
-        )
-
-        self.assertEqual(
-            response.data["nombre_exemplaires"],
-            2
-        )
-
-        self.assertEqual(
-            response.data["exemplaires_disponibles"],
-            1
-        )
-
-    # ---------------------------------
-    # TEST 10 : Document inexistant
-    # ---------------------------------
+        self.assertEqual(response.data["titre"], "Python avance")
+        self.assertEqual(response.data["categorie"], "Informatique")
+        self.assertEqual(response.data["nombre_exemplaires"], 2)
+        self.assertEqual(response.data["exemplaires_disponibles"], 1)
 
     def test_document_inexistant(self):
 
@@ -246,4 +200,428 @@ class DocumentAPITests(APITestCase):
         self.assertEqual(
             response.status_code,
             status.HTTP_404_NOT_FOUND
+        )
+
+
+# ============================================================
+# TESTS API DES EMPRUNTS
+# ============================================================
+
+class EmpruntAPITests(APITestCase):
+
+    def setUp(self):
+
+        # ----------------------------------------------------
+        # 1. Création des utilisateurs
+        # ----------------------------------------------------
+
+        self.abonne = User.objects.create_user(
+            username="abonne_test",
+            email="abonne_test@example.com",
+            password="TestPassword123!",
+            role="ABONNE"
+        )
+
+        self.autre_abonne = User.objects.create_user(
+            username="autre_abonne",
+            email="autre_abonne@example.com",
+            password="TestPassword123!",
+            role="ABONNE"
+        )
+
+        self.admin = User.objects.create_user(
+            username="admin_test",
+            email="admin_test@example.com",
+            password="TestPassword123!",
+            role="ADMIN"
+        )
+
+        self.bibliothecaire = User.objects.create_user(
+            username="biblio_test",
+            email="biblio_test@example.com",
+            password="TestPassword123!",
+            role="BIBLIOTHECAIRE"
+        )
+
+        # ----------------------------------------------------
+        # 2. Création d'une catégorie et d'un document
+        # ----------------------------------------------------
+
+        self.categorie = Categorie.objects.create(
+            nom="Informatique",
+            description="Documents informatiques"
+        )
+
+        self.document = Document.objects.create(
+            titre="Django pour débutants",
+            auteur="Ahmed Karim",
+            isbn="TEST-EMPRUNT-001",
+            annee_publication=2025,
+            type_document=Document.TypeDocument.LIVRE,
+            description="Apprentissage de Django",
+            categorie=self.categorie
+        )
+
+        # ----------------------------------------------------
+        # 3. Création des exemplaires
+        # ----------------------------------------------------
+
+        self.exemplaire = Exemplaire.objects.create(
+            code_inventaire="TEST-EMPRUNT-EX-001",
+            etat=Exemplaire.Etat.DISPONIBLE,
+            document=self.document
+        )
+
+        self.exemplaire_indisponible = Exemplaire.objects.create(
+            code_inventaire="TEST-EMPRUNT-EX-002",
+            etat=Exemplaire.Etat.EMPRUNTE,
+            document=self.document
+        )
+
+        # ----------------------------------------------------
+        # 4. Configuration de la bibliothèque
+        # ----------------------------------------------------
+
+        ParametresBibliotheque.objects.create(
+            duree_emprunt=21,
+            tarif_penalite=Decimal("3.50")
+        )
+
+        # ----------------------------------------------------
+        # 5. URLs de l'API
+        # ----------------------------------------------------
+
+        self.url_liste = reverse("api_emprunts")
+
+        self.url_demande = reverse("api_demander_emprunt")
+
+    # --------------------------------------------------------
+    # TEST 1 : Un abonné peut demander un exemplaire disponible
+    # --------------------------------------------------------
+
+    def test_abonne_peut_demander_emprunt(self):
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.post(
+            self.url_demande,
+            {
+                "exemplaire_id": self.exemplaire.id
+            },
+            format="json"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_201_CREATED
+        )
+
+        self.assertEqual(
+            response.data["statut"],
+            Emprunt.Statut.DEMANDEE
+        )
+
+        emprunt = Emprunt.objects.get(
+            abonne=self.abonne,
+            exemplaire=self.exemplaire
+        )
+
+        self.assertEqual(
+            emprunt.statut,
+            Emprunt.Statut.DEMANDEE
+        )
+
+    # --------------------------------------------------------
+    # TEST 2 : Impossible de demander un exemplaire indisponible
+    # --------------------------------------------------------
+
+    def test_demande_exemplaire_indisponible(self):
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.post(
+            self.url_demande,
+            {
+                "exemplaire_id": self.exemplaire_indisponible.id
+            },
+            format="json"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST
+        )
+
+    # --------------------------------------------------------
+    # TEST 3 : Seul un abonné peut demander un emprunt
+    # --------------------------------------------------------
+
+    def test_personnel_ne_peut_pas_demander_emprunt(self):
+
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            self.url_demande,
+            {
+                "exemplaire_id": self.exemplaire.id
+            },
+            format="json"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN
+        )
+
+    # --------------------------------------------------------
+    # TEST 4 : Un abonné voit uniquement ses emprunts
+    # --------------------------------------------------------
+
+    def test_abonne_ne_voit_que_ses_emprunts(self):
+
+        Emprunt.objects.create(
+            abonne=self.abonne,
+            exemplaire=self.exemplaire
+        )
+
+        Emprunt.objects.create(
+            abonne=self.autre_abonne,
+            exemplaire=self.exemplaire_indisponible
+        )
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.get(self.url_liste)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+
+        self.assertEqual(
+            response.data["results"][0]["abonne_username"],
+            self.abonne.username
+        )
+
+    # --------------------------------------------------------
+    # TEST 5 : Un abonné ne consulte pas l'emprunt d'un autre
+    # --------------------------------------------------------
+
+    def test_abonne_ne_peut_pas_consulter_emprunt_autre(self):
+
+        emprunt = Emprunt.objects.create(
+            abonne=self.autre_abonne,
+            exemplaire=self.exemplaire_indisponible
+        )
+
+        url = reverse(
+            "api_emprunt_detail",
+            kwargs={"pk": emprunt.pk}
+        )
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.get(url)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_404_NOT_FOUND
+        )
+
+    # --------------------------------------------------------
+    # TEST 6 : Le personnel peut accepter une demande
+    # --------------------------------------------------------
+
+    def test_personnel_peut_accepter_emprunt(self):
+
+        emprunt = Emprunt.objects.create(
+            abonne=self.abonne,
+            exemplaire=self.exemplaire,
+            statut=Emprunt.Statut.DEMANDEE
+        )
+
+        url = reverse(
+            "api_accepter_emprunt",
+            kwargs={"pk": emprunt.pk}
+        )
+
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(url, {}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+
+        emprunt.refresh_from_db()
+        self.exemplaire.refresh_from_db()
+
+        self.assertEqual(
+            emprunt.statut,
+            Emprunt.Statut.EN_COURS
+        )
+
+        self.assertEqual(
+            self.exemplaire.etat,
+            Exemplaire.Etat.EMPRUNTE
+        )
+
+        self.assertIsNotNone(emprunt.date_limite)
+
+        self.assertEqual(emprunt.duree_appliquee, 21)
+
+        self.assertEqual(
+            emprunt.bibliothecaire,
+            self.admin
+        )
+
+    # --------------------------------------------------------
+    # TEST 7 : Le personnel peut refuser une demande
+    # --------------------------------------------------------
+
+    def test_personnel_peut_refuser_emprunt(self):
+
+        emprunt = Emprunt.objects.create(
+            abonne=self.abonne,
+            exemplaire=self.exemplaire,
+            statut=Emprunt.Statut.DEMANDEE
+        )
+
+        url = reverse(
+            "api_refuser_emprunt",
+            kwargs={"pk": emprunt.pk}
+        )
+
+        self.client.force_authenticate(user=self.bibliothecaire)
+
+        response = self.client.post(url, {}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+
+        emprunt.refresh_from_db()
+
+        self.assertEqual(
+            emprunt.statut,
+            Emprunt.Statut.REFUSEE
+        )
+
+        self.assertEqual(
+            emprunt.bibliothecaire,
+            self.bibliothecaire
+        )
+
+    # --------------------------------------------------------
+    # TEST 8 : Un abonné ne peut pas accepter une demande
+    # --------------------------------------------------------
+
+    def test_abonne_ne_peut_pas_accepter_emprunt(self):
+
+        emprunt = Emprunt.objects.create(
+            abonne=self.abonne,
+            exemplaire=self.exemplaire,
+            statut=Emprunt.Statut.DEMANDEE
+        )
+
+        url = reverse(
+            "api_accepter_emprunt",
+            kwargs={"pk": emprunt.pk}
+        )
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.post(url, {}, format="json")
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN
+        )
+
+    # --------------------------------------------------------
+    # TEST 9 : Le retour libère l'exemplaire sans pénalité
+    # --------------------------------------------------------
+
+    def test_retour_emprunt_sans_retard(self):
+
+        emprunt = Emprunt.objects.create(
+            abonne=self.abonne,
+            exemplaire=self.exemplaire,
+            statut=Emprunt.Statut.EN_COURS,
+            date_emprunt=timezone.now(),
+            date_limite=timezone.localdate() + timedelta(days=5),
+            duree_appliquee=21
+        )
+
+        self.exemplaire.etat = Exemplaire.Etat.EMPRUNTE
+        self.exemplaire.save(update_fields=["etat"])
+
+        url = reverse(
+            "api_retour_emprunt",
+            kwargs={"pk": emprunt.pk}
+        )
+
+        self.client.force_authenticate(user=self.bibliothecaire)
+
+        response = self.client.post(url, {}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+
+        emprunt.refresh_from_db()
+        self.exemplaire.refresh_from_db()
+
+        self.assertEqual(
+            emprunt.statut,
+            Emprunt.Statut.TERMINEE
+        )
+
+        self.assertEqual(
+            self.exemplaire.etat,
+            Exemplaire.Etat.DISPONIBLE
+        )
+
+        self.assertFalse(
+            Penalite.objects.filter(emprunt=emprunt).exists()
+        )
+
+    # --------------------------------------------------------
+    # TEST 10 : Le retour avec retard crée une pénalité
+    # --------------------------------------------------------
+
+    def test_retour_emprunt_avec_penalite(self):
+
+        emprunt = Emprunt.objects.create(
+            abonne=self.abonne,
+            exemplaire=self.exemplaire,
+            statut=Emprunt.Statut.EN_COURS,
+            date_emprunt=timezone.now(),
+            date_limite=timezone.localdate() - timedelta(days=3),
+            duree_appliquee=21
+        )
+
+        self.exemplaire.etat = Exemplaire.Etat.EMPRUNTE
+        self.exemplaire.save(update_fields=["etat"])
+
+        url = reverse(
+            "api_retour_emprunt",
+            kwargs={"pk": emprunt.pk}
+        )
+
+        self.client.force_authenticate(user=self.bibliothecaire)
+
+        response = self.client.post(url, {}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+
+        emprunt.refresh_from_db()
+
+        penalite = Penalite.objects.get(emprunt=emprunt)
+
+        self.assertEqual(
+            penalite.jours_retard,
+            3
+        )
+
+        self.assertEqual(
+            penalite.montant,
+            Decimal("10.50")
+        )
+
+        self.assertEqual(
+            emprunt.statut,
+            Emprunt.Statut.TERMINEE
         )
