@@ -1,10 +1,10 @@
 
-from rest_framework.permissions import BasePermission, SAFE_METHODS
+from rest_framework.permissions import BasePermission
 
 
 class IsAdmin(BasePermission):
     """
-    Autorise uniquement les utilisateurs ayant le rôle ADMIN.
+    Autorise uniquement les administrateurs.
     """
 
     message = "Accès réservé aux administrateurs."
@@ -28,10 +28,7 @@ class IsAdminOrBibliothecaire(BasePermission):
         return (
             request.user
             and request.user.is_authenticated
-            and request.user.role in [
-                "ADMIN",
-                "BIBLIOTHECAIRE",
-            ]
+            and request.user.role in ["ADMIN", "BIBLIOTHECAIRE"]
         )
 
 
@@ -50,6 +47,25 @@ class IsAbonne(BasePermission):
         )
 
 
+class IsRoleBibliotheque(BasePermission):
+    """
+    Autorise uniquement les utilisateurs ayant un rôle valide.
+    """
+
+    message = "Votre rôle ne permet pas d'accéder à cette ressource."
+
+    def has_permission(self, request, view):
+        return (
+            request.user
+            and request.user.is_authenticated
+            and request.user.role in [
+                "ADMIN",
+                "BIBLIOTHECAIRE",
+                "ABONNE",
+            ]
+        )
+
+
 class IsOwnerOrStaff(BasePermission):
     """
     Autorise :
@@ -57,23 +73,25 @@ class IsOwnerOrStaff(BasePermission):
     - Un administrateur ou bibliothécaire à consulter tous les emprunts.
     """
 
-    message = "Vous ne pouvez pas consulter les emprunts d'un autre abonné."
+    message = "Vous ne pouvez pas consulter cet emprunt."
 
     def has_permission(self, request, view):
         return (
             request.user
             and request.user.is_authenticated
+            and request.user.role in [
+                "ADMIN",
+                "BIBLIOTHECAIRE",
+                "ABONNE",
+            ]
         )
 
     def has_object_permission(self, request, view, obj):
 
-        if request.user.role in [
-            "ADMIN",
-            "BIBLIOTHECAIRE",
-        ]:
+        if request.user.role in ["ADMIN", "BIBLIOTHECAIRE"]:
             return True
 
-        return (
-            hasattr(obj, "abonne_id")
-            and obj.abonne_id == request.user.id
-        )
+        if request.user.role == "ABONNE":
+            return obj.abonne_id == request.user.id
+
+        return False

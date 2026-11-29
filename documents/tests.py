@@ -625,6 +625,90 @@ class EmpruntAPITests(APITestCase):
             emprunt.statut,
             Emprunt.Statut.TERMINEE
         )
+    
+    # --------------------------------------------------------
+    # TEST 11 : Empêcher l'usurpation d'identité
+    # --------------------------------------------------------
+
+    def test_abonne_ne_peut_pas_creer_emprunt_pour_autrui(self):
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.post(
+            self.url_demande,
+            {
+                "exemplaire_id": self.exemplaire.id,
+                "abonne": self.autre_abonne.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_201_CREATED,
+        )
+
+        emprunt = Emprunt.objects.get(
+            exemplaire=self.exemplaire,
+        )
+
+        self.assertEqual(emprunt.abonne, self.abonne)
+        self.assertNotEqual(emprunt.abonne, self.autre_abonne)
+
+    # --------------------------------------------------------
+    # TEST 12 : Refuser un rôle inconnu dans la liste
+    # --------------------------------------------------------
+
+    def test_utilisateur_role_invalide_ne_peut_pas_lister_emprunts(self):
+
+        utilisateur = User.objects.create_user(
+            username="role_invalide",
+            email="role_invalide@example.com",
+            password="TestPassword123!",
+            role="INCONNU",
+        )
+
+        self.client.force_authenticate(user=utilisateur)
+
+        response = self.client.get(self.url_liste)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    # --------------------------------------------------------
+    # TEST 13 : Refuser un rôle inconnu dans le détail
+    # --------------------------------------------------------
+
+    def test_utilisateur_role_invalide_ne_peut_pas_voir_detail(self):
+
+        utilisateur = User.objects.create_user(
+            username="role_invalide_detail",
+            email="role_invalide_detail@example.com",
+            password="TestPassword123!",
+            role="INCONNU",
+        )
+
+        emprunt = Emprunt.objects.create(
+            abonne=utilisateur,
+            exemplaire=self.exemplaire,
+        )
+
+        url = reverse(
+            "api_emprunt_detail",
+            kwargs={"pk": emprunt.pk},
+        )
+
+        self.client.force_authenticate(user=utilisateur)
+
+        response = self.client.get(url)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+    
 
 # ============================================================
 # TESTS AUTHENTIFICATION JWT

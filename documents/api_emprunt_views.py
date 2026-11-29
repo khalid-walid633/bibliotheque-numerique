@@ -15,6 +15,7 @@ from .api_permissions import (
     IsAbonne,
     IsAdminOrBibliothecaire,
     IsOwnerOrStaff,
+    IsRoleBibliotheque,
 )
 from .api_emprunt_serializers import (
     EmpruntSerializer,
@@ -34,7 +35,7 @@ class EmpruntListAPIView(generics.ListAPIView):
     """
 
     serializer_class = EmpruntSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsRoleBibliotheque]
 
     def get_queryset(self):
 
