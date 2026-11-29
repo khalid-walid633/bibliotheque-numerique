@@ -49,6 +49,7 @@ urlpatterns = [
     # Renouvellement du access token
     # API REST du catalogue et des emprunts
     path("api/", include("documents.api_urls")),
+    path("api/utilisateurs/", include("users.api_urls")),
     # Connexion du site web
     path(
         "connexion/",
