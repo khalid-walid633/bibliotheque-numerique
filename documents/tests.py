@@ -625,3 +625,153 @@ class EmpruntAPITests(APITestCase):
             emprunt.statut,
             Emprunt.Statut.TERMINEE
         )
+
+# ============================================================
+# TESTS AUTHENTIFICATION JWT
+# ============================================================
+
+class JWTAuthenticationAPITests(APITestCase):
+
+    def setUp(self):
+        self.password = "TestPassword123!"
+
+        self.abonne = get_user_model().objects.create_user(
+            username="jwt_abonne",
+            email="jwt_abonne@example.com",
+            password=self.password,
+            role="ABONNE",
+        )
+
+        self.url_obtenir_token = reverse("api_token_obtain_pair")
+        self.url_renouveler_token = reverse("api_token_refresh")
+        self.url_liste_emprunts = reverse("api_emprunts")
+
+    # --------------------------------------------------------
+    # TEST 1 : Connexion avec des identifiants valides
+    # --------------------------------------------------------
+
+    def test_connexion_jwt_reussie(self):
+        response = self.client.post(
+            self.url_obtenir_token,
+            {
+                "username": self.abonne.username,
+                "password": self.password,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+
+    # --------------------------------------------------------
+    # TEST 2 : Refus d'un mauvais mot de passe
+    # --------------------------------------------------------
+
+    def test_connexion_jwt_mauvais_mot_de_passe(self):
+        response = self.client.post(
+            self.url_obtenir_token,
+            {
+                "username": self.abonne.username,
+                "password": "MotDePasseIncorrect",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+    # --------------------------------------------------------
+    # TEST 3 : Renouvellement du access token
+    # --------------------------------------------------------
+
+    def test_renouvellement_access_token(self):
+        connexion = self.client.post(
+            self.url_obtenir_token,
+            {
+                "username": self.abonne.username,
+                "password": self.password,
+            },
+            format="json",
+        )
+
+        self.assertEqual(connexion.status_code, status.HTTP_200_OK)
+
+        refresh_token = connexion.data["refresh"]
+
+        response = self.client.post(
+            self.url_renouveler_token,
+            {"refresh": refresh_token},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("access", response.data)
+
+    # --------------------------------------------------------
+    # TEST 4 : Un access token permet d'accéder à l'API protégée
+    # --------------------------------------------------------
+
+    def test_access_token_accede_aux_emprunts(self):
+        connexion = self.client.post(
+            self.url_obtenir_token,
+            {
+                "username": self.abonne.username,
+                "password": self.password,
+            },
+            format="json",
+        )
+
+        self.assertEqual(connexion.status_code, status.HTTP_200_OK)
+
+        access_token = connexion.data["access"]
+
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {access_token}"
+        )
+
+        response = self.client.get(self.url_liste_emprunts)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    # --------------------------------------------------------
+    # TEST 5 : Une requête sans token ne peut pas accéder
+    #          à l'API protégée
+    # --------------------------------------------------------
+
+    def test_api_emprunts_refuse_utilisateur_non_authentifie(self):
+        response = self.client.get(self.url_liste_emprunts)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+    def test_deconnexion_jwt_invalide_refresh_token(self):
+        connexion = self.client.post(
+            self.url_obtenir_token,
+            {"username": self.abonne.username, "password": self.password},
+            format="json",
+        )
+        self.assertEqual(connexion.status_code, status.HTTP_200_OK)
+
+        refresh_token = connexion.data["refresh"]
+
+        deconnexion = self.client.post(
+            reverse("api_token_blacklist"),
+            {"refresh": refresh_token},
+            format="json",
+        )
+        self.assertEqual(deconnexion.status_code, status.HTTP_200_OK)
+
+        renouvellement = self.client.post(
+            self.url_renouveler_token,
+            {"refresh": refresh_token},
+            format="json",
+        )
+        self.assertEqual(
+            renouvellement.status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )    

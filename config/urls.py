@@ -5,12 +5,17 @@ from django.contrib import admin
 from django.urls import path, include
 from django.contrib.auth import views as auth_views
 
+from rest_framework_simplejwt.views import (
+    TokenObtainPairView,
+    TokenRefreshView,
+)
+from rest_framework_simplejwt.views import TokenBlacklistView
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularSwaggerView,
     SpectacularRedocView,
 )
-
+from django.views.generic import RedirectView
 
 urlpatterns = [
 
@@ -38,10 +43,28 @@ urlpatterns = [
         name="redoc",
     ),
 
-    # API REST du catalogue
+    # ======================================
+    # AUTHENTIFICATION API JWT
+    # ======================================
+
+    # Connexion : obtenir access et refresh tokens
+    path(
+        "api/token/",
+        TokenObtainPairView.as_view(),
+        name="api_token_obtain_pair",
+    ),
+
+    # Renouvellement du access token
+    path(
+        "api/token/refresh/",
+        TokenRefreshView.as_view(),
+        name="api_token_refresh",
+    ),
+
+    # API REST du catalogue et des emprunts
     path("api/", include("documents.api_urls")),
 
-    # Connexion
+    # Connexion du site web
     path(
         "connexion/",
         auth_views.LoginView.as_view(
@@ -50,7 +73,7 @@ urlpatterns = [
         name="login",
     ),
 
-    # Déconnexion
+    # Déconnexion du site web
     path(
         "deconnexion/",
         auth_views.LogoutView.as_view(
@@ -64,6 +87,16 @@ urlpatterns = [
 
     # Gestion des utilisateurs
     path("utilisateurs/", include("users.urls")),
+    path(
+    "",
+    RedirectView.as_view(url="/connexion/", permanent=False),
+    name="accueil",
+    ),
+    path(
+    "api/token/blacklist/",
+    TokenBlacklistView.as_view(),
+    name="api_token_blacklist",
+    ),
 ]
 
 
