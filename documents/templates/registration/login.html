@@ -140,6 +140,31 @@
             border-color: var(--primary);
             box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.15);
         }
+        /* Champ mot de passe avec bouton afficher/masquer */
+.password-wrapper {
+    position: relative;
+}
+
+.password-wrapper .form-control {
+    padding-right: 45px;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 13px;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 17px;
+    padding: 5px;
+}
+
+.password-toggle:hover {
+    color: var(--primary);
+}
 
         .btn-login,
         .btn-login:link,
@@ -278,14 +303,22 @@
                 <div class="input-wrapper">
                     <i class="bi bi-lock"></i>
 
-                    <input
-                        type="password"
-                        name="password"
-                        class="form-control"
-                        placeholder="Votre mot de passe"
-                        autocomplete="current-password"
-                        required
-                    >
+                    <div class="password-wrapper">
+    <input
+        type="password"
+        name="password"
+        id="password"
+        class="form-control"
+        placeholder="Votre mot de passe"
+        autocomplete="current-password"
+        required
+    >
+
+    <button type="button" class="password-toggle" id="passwordToggle"
+            aria-label="Afficher le mot de passe">
+        <i class="bi bi-eye"></i>
+    </button>
+</div>
                 </div>
 
             </div>
@@ -341,6 +374,24 @@
 
             updateThemeIcon();
         });
+        // Afficher ou masquer le mot de passe
+const passwordInput = document.getElementById("password");
+const passwordToggle = document.getElementById("passwordToggle");
+
+passwordToggle.addEventListener("click", function () {
+    const isPassword = passwordInput.type === "password";
+
+    passwordInput.type = isPassword ? "text" : "password";
+
+    const icon = passwordToggle.querySelector("i");
+
+    icon.className = isPassword ? "bi bi-eye-slash" : "bi bi-eye";
+
+    passwordToggle.setAttribute(
+        "aria-label",
+        isPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"
+    );
+});
 
     });
 </script>
