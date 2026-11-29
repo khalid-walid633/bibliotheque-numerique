@@ -220,3 +220,197 @@ class APIUtilisateursTests(APITestCase):
         self.abonne.refresh_from_db()
 
         self.assertEqual(self.abonne.role, "ABONNE")
+
+
+
+class APIGestionAvanceeTests(APITestCase):
+
+    def setUp(self):
+        self.admin = Utilisateur.objects.create_user(
+            username="admin_avance",
+            email="admin_avance@test.com",
+            password="AdminAvance123!",
+            role="ADMIN",
+        )
+
+        self.bibliothecaire = Utilisateur.objects.create_user(
+            username="biblio_avance",
+            email="biblio_avance@test.com",
+            password="BiblioAvance123!",
+            role="BIBLIOTHECAIRE",
+        )
+
+        self.abonne = Utilisateur.objects.create_user(
+            username="abonne_avance",
+            email="abonne_avance@test.com",
+            password="AbonneAvance123!",
+            role="ABONNE",
+        )
+
+    def test_recherche_utilisateur_par_username(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.get(
+            reverse("api_utilisateurs"),
+            {"search": "abonne_avance"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(
+            response.data["results"][0]["username"],
+            "abonne_avance",
+        )
+
+    def test_filtre_utilisateur_par_role(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.get(
+            reverse("api_utilisateurs"),
+            {"role": "ABONNE"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["role"], "ABONNE")
+
+    def test_filtre_utilisateur_actif(self):
+        self.abonne.is_active = False
+        self.abonne.save(update_fields=["is_active"])
+
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.get(
+            reverse("api_utilisateurs"),
+            {"actif": "false"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertFalse(response.data["results"][0]["is_active"])
+
+    def test_pagination_utilisateurs(self):
+        for i in range(12):
+            Utilisateur.objects.create_user(
+                username=f"pagination_{i}",
+                email=f"pagination_{i}@test.com",
+                password="Pagination123!",
+                role="ABONNE",
+            )
+
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.get(reverse("api_utilisateurs"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 15)
+        self.assertEqual(len(response.data["results"]), 10)
+        self.assertIsNotNone(response.data["next"])
+
+    def test_admin_peut_desactiver_un_compte(self):
+        self.client.force_authenticate(user=self.admin)
+
+        url = reverse(
+            "api_utilisateur_detail",
+            kwargs={"pk": self.abonne.pk},
+        )
+
+        response = self.client.patch(
+            url,
+            {"is_active": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.abonne.refresh_from_db()
+        self.assertFalse(self.abonne.is_active)
+
+    def test_bibliothecaire_ne_peut_pas_desactiver_un_compte(self):
+        self.client.force_authenticate(user=self.bibliothecaire)
+
+        url = reverse(
+            "api_utilisateur_detail",
+            kwargs={"pk": self.abonne.pk},
+        )
+
+        response = self.client.patch(
+            url,
+            {"is_active": False},
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        self.abonne.refresh_from_db()
+        self.assertTrue(self.abonne.is_active)
+
+    def test_utilisateur_peut_changer_son_mot_de_passe(self):
+        self.client.force_authenticate(user=self.abonne)
+
+        url = reverse("api_changer_mot_de_passe")
+
+        response = self.client.post(
+            url,
+            {
+                "ancien_mot_de_passe": "AbonneAvance123!",
+                "nouveau_mot_de_passe": "NouveauAbonne456!",
+                "confirmation_mot_de_passe": "NouveauAbonne456!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.abonne.refresh_from_db()
+        self.assertTrue(
+            self.abonne.check_password("NouveauAbonne456!")
+        )
+
+    def test_changement_mot_de_passe_refuse_ancien_incorrect(self):
+        self.client.force_authenticate(user=self.abonne)
+
+        url = reverse("api_changer_mot_de_passe")
+
+        response = self.client.post(
+            url,
+            {
+                "ancien_mot_de_passe": "MauvaisAncien123!",
+                "nouveau_mot_de_passe": "NouveauAbonne456!",
+                "confirmation_mot_de_passe": "NouveauAbonne456!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_changement_mot_de_passe_refuse_confirmation_incorrecte(self):
+        self.client.force_authenticate(user=self.abonne)
+
+        url = reverse("api_changer_mot_de_passe")
+
+        response = self.client.post(
+            url,
+            {
+                "ancien_mot_de_passe": "AbonneAvance123!",
+                "nouveau_mot_de_passe": "NouveauAbonne456!",
+                "confirmation_mot_de_passe": "AutreMotDePasse789!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+        self.abonne.refresh_from_db()
+        self.assertTrue(
+            self.abonne.check_password("AbonneAvance123!")
+        )

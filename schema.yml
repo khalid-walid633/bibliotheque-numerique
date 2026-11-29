@@ -299,15 +299,27 @@ paths:
     get:
       operationId: utilisateurs_list
       description: |-
-        Liste des utilisateurs.
+        Liste, recherche, filtres et pagination.
         Accessible à l'administrateur et au bibliothécaire.
       parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Quel champ utiliser pour classer les résultats.
+        schema:
+          type: string
       - name: page
         required: false
         in: query
         description: Un numéro de page de l'ensemble des résultats.
         schema:
           type: integer
+      - name: search
+        required: false
+        in: query
+        description: Un terme de recherche.
+        schema:
+          type: string
       tags:
       - utilisateurs
       security:
@@ -324,8 +336,8 @@ paths:
     get:
       operationId: utilisateurs_retrieve
       description: |-
-        Consultation d'un utilisateur par son identifiant.
-        Modification réservée à l'administrateur.
+        Consultation par le personnel.
+        Modification uniquement par l'administrateur.
       parameters:
       - in: path
         name: id
@@ -334,41 +346,6 @@ paths:
         required: true
       tags:
       - utilisateurs
-      security:
-      - jwtAuth: []
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Utilisateur'
-          description: ''
-    put:
-      operationId: utilisateurs_update
-      description: |-
-        Consultation d'un utilisateur par son identifiant.
-        Modification réservée à l'administrateur.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - utilisateurs
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Utilisateur'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/Utilisateur'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/Utilisateur'
-        required: true
       security:
       - jwtAuth: []
       - cookieAuth: []
@@ -382,8 +359,8 @@ paths:
     patch:
       operationId: utilisateurs_partial_update
       description: |-
-        Consultation d'un utilisateur par son identifiant.
-        Modification réservée à l'administrateur.
+        Consultation par le personnel.
+        Modification uniquement par l'administrateur.
       parameters:
       - in: path
         name: id
@@ -416,9 +393,7 @@ paths:
   /api/utilisateurs/inscription/:
     post:
       operationId: utilisateurs_inscription_create
-      description: |-
-        Inscription publique d'un nouvel abonné.
-        Le rôle est automatiquement défini à ABONNE.
+      description: Inscription publique d'un nouvel abonné.
       tags:
       - utilisateurs
       requestBody:
@@ -460,33 +435,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Profil'
           description: ''
-    put:
-      operationId: utilisateurs_profil_update
-      description: Consultation et modification du profil personnel.
-      tags:
-      - utilisateurs
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Profil'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/Profil'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/Profil'
-        required: true
-      security:
-      - jwtAuth: []
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Profil'
-          description: ''
     patch:
       operationId: utilisateurs_profil_partial_update
       description: Consultation et modification du profil personnel.
@@ -513,8 +461,52 @@ paths:
               schema:
                 $ref: '#/components/schemas/Profil'
           description: ''
+  /api/utilisateurs/profil/mot-de-passe/:
+    post:
+      operationId: utilisateurs_profil_mot_de_passe_create
+      description: Modification du mot de passe personnel.
+      tags:
+      - utilisateurs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangementMotDePasse'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangementMotDePasse'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangementMotDePasse'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangementMotDePasse'
+          description: ''
 components:
   schemas:
+    ChangementMotDePasse:
+      type: object
+      properties:
+        ancien_mot_de_passe:
+          type: string
+          writeOnly: true
+        nouveau_mot_de_passe:
+          type: string
+          writeOnly: true
+        confirmation_mot_de_passe:
+          type: string
+          writeOnly: true
+      required:
+      - ancien_mot_de_passe
+      - confirmation_mot_de_passe
+      - nouveau_mot_de_passe
     Document:
       type: object
       properties:
