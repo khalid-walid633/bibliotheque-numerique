@@ -1,4 +1,4 @@
-
+from django.test import TestCase
 from datetime import timedelta
 from decimal import Decimal
 
@@ -17,6 +17,7 @@ from .models import (
     Penalite,
     ParametresBibliotheque,
 )
+from django.core.cache import cache
 
 
 User = get_user_model()
@@ -710,6 +711,7 @@ class EmpruntAPITests(APITestCase):
         )
     
 
+
 # ============================================================
 # TESTS AUTHENTIFICATION JWT
 # ============================================================
@@ -717,6 +719,9 @@ class EmpruntAPITests(APITestCase):
 class JWTAuthenticationAPITests(APITestCase):
 
     def setUp(self):
+        # Réinitialiser le cache avant chaque test
+        cache.clear()
+
         self.password = "TestPassword123!"
 
         self.abonne = get_user_model().objects.create_user(
@@ -729,9 +734,31 @@ class JWTAuthenticationAPITests(APITestCase):
         self.url_obtenir_token = reverse("api_token_obtain_pair")
         self.url_renouveler_token = reverse("api_token_refresh")
         self.url_liste_emprunts = reverse("api_emprunts")
+        self.url_deconnexion = reverse("api_token_blacklist")
 
     # --------------------------------------------------------
-    # TEST 1 : Connexion avec des identifiants valides
+    # MÉTHODE UTILITAIRE
+    # --------------------------------------------------------
+
+    def obtenir_refresh_token(self):
+        response = self.client.post(
+            self.url_obtenir_token,
+            {
+                "username": self.abonne.username,
+                "password": self.password,
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK,
+        )
+
+        return response.data["refresh"]
+
+    # --------------------------------------------------------
+    # TEST 1 : Connexion JWT réussie
     # --------------------------------------------------------
 
     def test_connexion_jwt_reussie(self):
@@ -749,7 +776,7 @@ class JWTAuthenticationAPITests(APITestCase):
         self.assertIn("refresh", response.data)
 
     # --------------------------------------------------------
-    # TEST 2 : Refus d'un mauvais mot de passe
+    # TEST 2 : Mauvais mot de passe
     # --------------------------------------------------------
 
     def test_connexion_jwt_mauvais_mot_de_passe(self):
@@ -772,18 +799,7 @@ class JWTAuthenticationAPITests(APITestCase):
     # --------------------------------------------------------
 
     def test_renouvellement_access_token(self):
-        connexion = self.client.post(
-            self.url_obtenir_token,
-            {
-                "username": self.abonne.username,
-                "password": self.password,
-            },
-            format="json",
-        )
-
-        self.assertEqual(connexion.status_code, status.HTTP_200_OK)
-
-        refresh_token = connexion.data["refresh"]
+        refresh_token = self.obtenir_refresh_token()
 
         response = self.client.post(
             self.url_renouveler_token,
@@ -795,7 +811,7 @@ class JWTAuthenticationAPITests(APITestCase):
         self.assertIn("access", response.data)
 
     # --------------------------------------------------------
-    # TEST 4 : Un access token permet d'accéder à l'API protégée
+    # TEST 4 : Accès à l'API avec un access token
     # --------------------------------------------------------
 
     def test_access_token_accede_aux_emprunts(self):
@@ -821,8 +837,7 @@ class JWTAuthenticationAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     # --------------------------------------------------------
-    # TEST 5 : Une requête sans token ne peut pas accéder
-    #          à l'API protégée
+    # TEST 5 : Refus sans authentification
     # --------------------------------------------------------
 
     def test_api_emprunts_refuse_utilisateur_non_authentifie(self):
@@ -833,29 +848,122 @@ class JWTAuthenticationAPITests(APITestCase):
             status.HTTP_401_UNAUTHORIZED,
         )
 
-    def test_deconnexion_jwt_invalide_refresh_token(self):
-        connexion = self.client.post(
-            self.url_obtenir_token,
-            {"username": self.abonne.username, "password": self.password},
-            format="json",
-        )
-        self.assertEqual(connexion.status_code, status.HTTP_200_OK)
+    # --------------------------------------------------------
+    # TEST 6 : Déconnexion et invalidation du refresh token
+    # --------------------------------------------------------
 
-        refresh_token = connexion.data["refresh"]
+    def test_deconnexion_jwt_invalide_refresh_token(self):
+        refresh_token = self.obtenir_refresh_token()
 
         deconnexion = self.client.post(
-            reverse("api_token_blacklist"),
+            self.url_deconnexion,
             {"refresh": refresh_token},
             format="json",
         )
-        self.assertEqual(deconnexion.status_code, status.HTTP_200_OK)
+
+        self.assertEqual(
+            deconnexion.status_code,
+            status.HTTP_200_OK,
+        )
 
         renouvellement = self.client.post(
             self.url_renouveler_token,
             {"refresh": refresh_token},
             format="json",
         )
+
         self.assertEqual(
             renouvellement.status_code,
             status.HTTP_401_UNAUTHORIZED,
-        )    
+        )
+
+    # --------------------------------------------------------
+    # TEST 7 : Limitation des tentatives de connexion
+    # --------------------------------------------------------
+
+    def test_limitation_tentatives_connexion_jwt(self):
+        for numero in range(5):
+            response = self.client.post(
+                self.url_obtenir_token,
+                {
+                    "username": self.abonne.username,
+                    "password": self.password,
+                },
+                format="json",
+            )
+
+            self.assertEqual(
+                response.status_code,
+                status.HTTP_200_OK,
+                f"Tentative {numero + 1} refusée prématurément.",
+            )
+
+        sixieme_tentative = self.client.post(
+            self.url_obtenir_token,
+            {
+                "username": self.abonne.username,
+                "password": self.password,
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            sixieme_tentative.status_code,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    # --------------------------------------------------------
+    # TEST 8 : Limitation des renouvellements
+    # --------------------------------------------------------
+
+    def test_limitation_renouvellement_jwt(self):
+        refresh_token = self.obtenir_refresh_token()
+
+        for numero in range(30):
+            response = self.client.post(
+                self.url_renouveler_token,
+                {"refresh": refresh_token},
+                format="json",
+            )
+
+            self.assertEqual(
+                response.status_code,
+                status.HTTP_200_OK,
+                f"Renouvellement {numero + 1} refusé prématurément.",
+            )
+
+        trente_et_unieme = self.client.post(
+            self.url_renouveler_token,
+            {"refresh": refresh_token},
+            format="json",
+        )
+
+        self.assertEqual(
+            trente_et_unieme.status_code,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    # --------------------------------------------------------
+    # TEST 9 : Limitation des déconnexions
+    # --------------------------------------------------------
+
+    def test_limitation_deconnexion_jwt(self):
+        refresh_token = self.obtenir_refresh_token()
+
+        for numero in range(10):
+            self.client.post(
+                self.url_deconnexion,
+                {"refresh": refresh_token},
+                format="json",
+            )
+
+        onzieme_tentative = self.client.post(
+            self.url_deconnexion,
+            {"refresh": refresh_token},
+            format="json",
+        )
+
+        self.assertEqual(
+            onzieme_tentative.status_code,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )

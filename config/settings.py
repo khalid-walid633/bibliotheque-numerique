@@ -149,6 +149,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 # CONFIGURATION DJANGO REST FRAMEWORK
 # ==========================================
 
+
 REST_FRAMEWORK = {
     # Authentification JWT et session Django
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -164,7 +165,15 @@ REST_FRAMEWORK = {
         "rest_framework.pagination.PageNumberPagination",
 
     "PAGE_SIZE": 10,
+
+    # Limitation des requêtes JWT
+    "DEFAULT_THROTTLE_RATES": {
+        "jwt_login": "5/minute",
+        "jwt_refresh": "30/minute",
+        "jwt_logout": "10/minute",
+    },
 }
+
 
 # ==========================================
 # CONFIGURATION AUTHENTIFICATION JWT

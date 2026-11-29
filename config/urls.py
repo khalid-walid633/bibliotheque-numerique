@@ -5,11 +5,11 @@ from django.contrib import admin
 from django.urls import path, include
 from django.contrib.auth import views as auth_views
 
-from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
-    TokenRefreshView,
+from users.api_throttles import (
+    JWTLoginView,
+    JWTRefreshView,
+    JWTLogoutView,
 )
-from rest_framework_simplejwt.views import TokenBlacklistView
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularSwaggerView,
@@ -42,28 +42,13 @@ urlpatterns = [
         SpectacularRedocView.as_view(url_name="schema"),
         name="redoc",
     ),
-
     # ======================================
     # AUTHENTIFICATION API JWT
     # ======================================
-
     # Connexion : obtenir access et refresh tokens
-    path(
-        "api/token/",
-        TokenObtainPairView.as_view(),
-        name="api_token_obtain_pair",
-    ),
-
     # Renouvellement du access token
-    path(
-        "api/token/refresh/",
-        TokenRefreshView.as_view(),
-        name="api_token_refresh",
-    ),
-
     # API REST du catalogue et des emprunts
     path("api/", include("documents.api_urls")),
-
     # Connexion du site web
     path(
         "connexion/",
@@ -92,11 +77,28 @@ urlpatterns = [
     RedirectView.as_view(url="/connexion/", permanent=False),
     name="accueil",
     ),
+    # ======================================
+# AUTHENTIFICATION API JWT
+# ======================================
+
     path(
-    "api/token/blacklist/",
-    TokenBlacklistView.as_view(),
-    name="api_token_blacklist",
+        "api/token/",
+        JWTLoginView.as_view(),
+        name="api_token_obtain_pair",
     ),
+
+    path(
+        "api/token/refresh/",
+        JWTRefreshView.as_view(),
+        name="api_token_refresh",
+    ),
+
+    path(
+        "api/token/blacklist/",
+        JWTLogoutView.as_view(),
+        name="api_token_blacklist",
+    ),
+    
 ]
 
 

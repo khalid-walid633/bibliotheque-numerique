@@ -1,0 +1,565 @@
+openapi: 3.0.3
+info:
+  title: API Bibliothèque Numérique
+  version: 1.0.0
+  description: "\n    API REST de gestion et de consultation\n    du catalogue de
+    la Bibliothèque Numérique.\n\n    Fonctionnalités :\n    - Consultation des documents.\n
+    \   - Recherche par titre et auteur.\n    - Filtrage par catégorie, année et type.\n
+    \   - Consultation des détails d'un document.\n    - Pagination des résultats.\n
+    \   "
+paths:
+  /api/documents/:
+    get:
+      operationId: documents_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Quel champ utiliser pour classer les résultats.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Un numéro de page de l'ensemble des résultats.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Nombre de résultats à retourner par page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: Un terme de recherche.
+        schema:
+          type: string
+      tags:
+      - documents
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDocumentList'
+          description: ''
+  /api/documents/{id}/:
+    get:
+      operationId: documents_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - documents
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+  /api/emprunts/:
+    get:
+      operationId: emprunts_list
+      description: |-
+        Liste des emprunts accessibles à l'utilisateur connecté.
+        Le personnel voit tous les emprunts.
+        Un abonné voit uniquement les siens.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un numéro de page de l'ensemble des résultats.
+        schema:
+          type: integer
+      tags:
+      - emprunts
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEmpruntList'
+          description: ''
+  /api/emprunts/{id}/:
+    get:
+      operationId: emprunts_retrieve
+      description: |-
+        Un abonné consulte uniquement son emprunt.
+        Le personnel peut consulter tous les emprunts.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - emprunts
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Emprunt'
+          description: ''
+  /api/emprunts/{id}/accepter/:
+    post:
+      operationId: emprunts_accepter_create
+      description: Accepte une demande en attente, réserve l'exemplaire et définit
+        la date limite.
+      summary: Accepter une demande d'emprunt
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - emprunts
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Emprunt'
+          description: ''
+  /api/emprunts/{id}/refuser/:
+    post:
+      operationId: emprunts_refuser_create
+      description: Refuse une demande qui est encore en attente de validation.
+      summary: Refuser une demande d'emprunt
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - emprunts
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Emprunt'
+          description: ''
+  /api/emprunts/{id}/retour/:
+    post:
+      operationId: emprunts_retour_create
+      description: Clôture un emprunt, libère l'exemplaire et calcule une éventuelle
+        pénalité de retard.
+      summary: Enregistrer le retour d'un emprunt
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - emprunts
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Emprunt'
+          description: ''
+  /api/emprunts/demander/:
+    post:
+      operationId: emprunts_demander_create
+      description: Un abonné peut demander un exemplaire disponible.
+      tags:
+      - emprunts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmpruntCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmpruntCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmpruntCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmpruntCreate'
+          description: ''
+  /api/token/:
+    post:
+      operationId: token_create
+      description: Limite les tentatives de connexion JWT.
+      tags:
+      - token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainPair'
+          description: ''
+  /api/token/blacklist/:
+    post:
+      operationId: token_blacklist_create
+      description: Limite les demandes de déconnexion JWT.
+      tags:
+      - token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenBlacklist'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenBlacklist'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenBlacklist'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenBlacklist'
+          description: ''
+  /api/token/refresh/:
+    post:
+      operationId: token_refresh_create
+      description: Limite les demandes de renouvellement des tokens.
+      tags:
+      - token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+components:
+  schemas:
+    Document:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        titre:
+          type: string
+          maxLength: 200
+        auteur:
+          type: string
+          maxLength: 150
+        isbn:
+          type: string
+          nullable: true
+          maxLength: 20
+        annee_publication:
+          type: integer
+          maximum: 65535
+          minimum: 0
+        type_document:
+          $ref: '#/components/schemas/TypeDocumentEnum'
+        type_document_display:
+          type: string
+          readOnly: true
+        description:
+          type: string
+        categorie:
+          type: string
+          readOnly: true
+        image:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        nombre_exemplaires:
+          type: integer
+          readOnly: true
+        exemplaires_disponibles:
+          type: integer
+          readOnly: true
+      required:
+      - annee_publication
+      - auteur
+      - categorie
+      - exemplaires_disponibles
+      - id
+      - image
+      - nombre_exemplaires
+      - titre
+      - type_document
+      - type_document_display
+    Emprunt:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        abonne_username:
+          type: string
+          readOnly: true
+        document_titre:
+          type: string
+          readOnly: true
+        code_inventaire:
+          type: string
+          readOnly: true
+        statut:
+          allOf:
+          - $ref: '#/components/schemas/StatutEnum'
+          readOnly: true
+        statut_display:
+          type: string
+          readOnly: true
+        date_demande:
+          type: string
+          format: date-time
+          readOnly: true
+        date_emprunt:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        date_limite:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        date_retour:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        duree_appliquee:
+          type: integer
+          readOnly: true
+          nullable: true
+        bibliothecaire_username:
+          type: string
+          readOnly: true
+          nullable: true
+        penalite:
+          allOf:
+          - $ref: '#/components/schemas/Penalite'
+          nullable: true
+          readOnly: true
+      required:
+      - abonne_username
+      - bibliothecaire_username
+      - code_inventaire
+      - date_demande
+      - date_emprunt
+      - date_limite
+      - date_retour
+      - document_titre
+      - duree_appliquee
+      - id
+      - penalite
+      - statut
+      - statut_display
+    EmpruntCreate:
+      type: object
+      properties:
+        exemplaire_id:
+          type: integer
+          minimum: 1
+      required:
+      - exemplaire_id
+    PaginatedDocumentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Document'
+    PaginatedEmpruntList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Emprunt'
+    Penalite:
+      type: object
+      properties:
+        jours_retard:
+          type: integer
+          readOnly: true
+        montant:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          readOnly: true
+        date_creation:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - date_creation
+      - jours_retard
+      - montant
+    StatutEnum:
+      enum:
+      - DEMANDEE
+      - EN_COURS
+      - REFUSEE
+      - TERMINEE
+      type: string
+      description: |-
+        * `DEMANDEE` - Demandée
+        * `EN_COURS` - En cours
+        * `REFUSEE` - Refusée
+        * `TERMINEE` - Terminée
+    TokenBlacklist:
+      type: object
+      properties:
+        refresh:
+          type: string
+          writeOnly: true
+      required:
+      - refresh
+    TokenObtainPair:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - password
+      - refresh
+      - username
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          writeOnly: true
+      required:
+      - access
+      - refresh
+    TypeDocumentEnum:
+      enum:
+      - LIVRE
+      - THESE
+      - MEMOIRE
+      - ARTICLE
+      type: string
+      description: |-
+        * `LIVRE` - Livre
+        * `THESE` - Thèse
+        * `MEMOIRE` - Mémoire
+        * `ARTICLE` - Article
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
