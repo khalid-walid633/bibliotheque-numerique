@@ -11,3 +11,5 @@ media/
 .idea/
 *.sqlite3
 *.sqlite3
+
+logs_notifications.txt
