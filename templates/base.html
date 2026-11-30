@@ -160,9 +160,51 @@
     </strong>
 </div>
 
-            <button class="icon-button" id="themeToggle" type="button" aria-label="Changer le thème">
-                <i class="bi bi-sun-fill"></i>
-            </button>
+            <div class="topbar-actions">
+
+    <div class="dropdown notification-dropdown">
+        <button
+            class="icon-button notification-toggle"
+            id="notificationToggle"
+            type="button"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+            aria-label="Afficher les notifications">
+            <i class="bi bi-bell"></i>
+            <span class="notification-badge" id="notificationBadge" hidden>0</span>
+        </button>
+
+        <div
+            class="dropdown-menu dropdown-menu-end notification-menu"
+            aria-labelledby="notificationToggle">
+
+            <div class="notification-menu-header">
+                <strong>Notifications</strong>
+                <button
+                    type="button"
+                    class="btn btn-sm btn-link"
+                    id="markAllNotificationsRead">
+                    Tout marquer comme lu
+                </button>
+            </div>
+
+            <div id="notificationList" class="notification-list">
+                <div class="notification-empty">
+                    Chargement des notifications...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button
+        class="icon-button"
+        id="themeToggle"
+        type="button"
+        aria-label="Changer le th?me">
+        <i class="bi bi-sun-fill"></i>
+    </button>
+
+</div>
 
         </header>
 
@@ -195,5 +237,6 @@
 
 {% block extra_js %}{% endblock %}
 
+<script src="{% static 'js/notifications.js' %}"></script>
 </body>
 </html>

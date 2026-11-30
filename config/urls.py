@@ -99,6 +99,11 @@ urlpatterns = [
         JWTLogoutView.as_view(),
         name="api_token_blacklist",
     ),
+
+    path(
+    "api/notifications/",
+    include("documents.api_notification_urls"),
+    ),
     
 ]
 

@@ -1,4 +1,4 @@
-
+from .notifications import notifier_refus
 from django.db import transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
@@ -224,6 +224,7 @@ class RefuserEmpruntAPIView(EmpruntActionAPIView):
                     "bibliothecaire",
                 ]
             )
+            notifier_refus(emprunt)
 
         emprunt = self.get_emprunt(pk)
 

@@ -220,6 +220,111 @@ paths:
               schema:
                 $ref: '#/components/schemas/EmpruntCreate'
           description: ''
+  /api/notifications/:
+    get:
+      operationId: notifications_list
+      description: Liste les notifications de l'utilisateur connecté.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un numéro de page de l'ensemble des résultats.
+        schema:
+          type: integer
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationList'
+          description: ''
+  /api/notifications/{id}/:
+    get:
+      operationId: notifications_retrieve
+      description: Consulte une notification appartenant à l'utilisateur connecté.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+          description: ''
+  /api/notifications/{id}/marquer-lu/:
+    post:
+      operationId: notifications_marquer_lu_create
+      description: Marque une notification comme lue.
+      summary: Marquer une notification comme lue
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/notifications/non-lues/:
+    get:
+      operationId: notifications_non_lues_retrieve
+      description: Retourne le nombre de notifications non lues.
+      summary: Compter les notifications non lues
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/notifications/tout-marquer-lu/:
+    post:
+      operationId: notifications_tout_marquer_lu_create
+      description: Marque toutes les notifications de l'utilisateur comme lues.
+      summary: Marquer toutes les notifications comme lues
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/token/:
     post:
       operationId: token_create
@@ -671,6 +776,50 @@ components:
       - id
       - password
       - username
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        emprunt_id:
+          type: integer
+          readOnly: true
+        type_notification:
+          allOf:
+          - $ref: '#/components/schemas/TypeNotificationEnum'
+          readOnly: true
+        type_notification_display:
+          type: string
+          readOnly: true
+        titre:
+          type: string
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
+        est_lue:
+          type: boolean
+          readOnly: true
+        date_creation:
+          type: string
+          format: date-time
+          readOnly: true
+        date_lecture:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - date_creation
+      - date_lecture
+      - emprunt_id
+      - est_lue
+      - id
+      - message
+      - titre
+      - type_notification
+      - type_notification_display
     PaginatedDocumentList:
       type: object
       required:
@@ -717,6 +866,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Emprunt'
+    PaginatedNotificationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
     PaginatedUtilisateurList:
       type: object
       required:
@@ -942,6 +1114,22 @@ components:
         * `THESE` - Thèse
         * `MEMOIRE` - Mémoire
         * `ARTICLE` - Article
+    TypeNotificationEnum:
+      enum:
+      - DEMANDE
+      - ACCEPTEE
+      - REFUSEE
+      - RETOUR
+      - RAPPEL
+      - RETARD
+      type: string
+      description: |-
+        * `DEMANDE` - Nouvelle demande
+        * `ACCEPTEE` - Demande acceptée
+        * `REFUSEE` - Demande refusée
+        * `RETOUR` - Retour enregistré
+        * `RAPPEL` - Rappel de retour
+        * `RETARD` - Retard de restitution
     Utilisateur:
       type: object
       properties:

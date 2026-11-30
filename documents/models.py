@@ -190,3 +190,64 @@ class ParametresBibliotheque(models.Model):
     class Meta:
         verbose_name = "Paramètres de la bibliothèque"
         verbose_name_plural = "Paramètres de la bibliothèque"
+
+
+
+
+class Notification(models.Model):
+
+    class TypeNotification(models.TextChoices):
+        DEMANDE = "DEMANDE", "Nouvelle demande"
+        ACCEPTEE = "ACCEPTEE", "Demande acceptée"
+        REFUSEE = "REFUSEE", "Demande refusée"
+        RETOUR = "RETOUR", "Retour enregistré"
+        RAPPEL = "RAPPEL", "Rappel de retour"
+        RETARD = "RETARD", "Retard de restitution"
+
+    destinataire = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+
+    emprunt = models.ForeignKey(
+        Emprunt,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+
+    type_notification = models.CharField(
+        max_length=20,
+        choices=TypeNotification.choices,
+    )
+
+    titre = models.CharField(max_length=150)
+
+    message = models.TextField()
+
+    est_lue = models.BooleanField(default=False)
+
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    date_lecture = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["-date_creation"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "destinataire",
+                    "emprunt",
+                    "type_notification",
+                ],
+                name="uniq_notif_dest_emprunt_type",
+            )
+        ]
+        verbose_name = "Notification"
+        verbose_name_plural = "Notifications"
+
+    def __str__(self):
+        return f"{self.titre} - {self.destinataire}"

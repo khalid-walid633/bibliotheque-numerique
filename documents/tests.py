@@ -967,3 +967,622 @@ class JWTAuthenticationAPITests(APITestCase):
             onzieme_tentative.status_code,
             status.HTTP_429_TOO_MANY_REQUESTS,
         )
+
+# ============================================================
+# TESTS API DES NOTIFICATIONS
+# ============================================================
+
+class NotificationAPITests(APITestCase):
+
+    def setUp(self):
+
+        from .models import Notification
+
+        self.Notification = Notification
+
+        self.abonne = User.objects.create_user(
+            username="notif_abonne",
+            email="notif_abonne@example.com",
+            password="TestPassword123!",
+            role="ABONNE",
+        )
+
+        self.autre_abonne = User.objects.create_user(
+            username="notif_autre",
+            email="notif_autre@example.com",
+            password="TestPassword123!",
+            role="ABONNE",
+        )
+
+        self.admin = User.objects.create_user(
+            username="notif_admin",
+            email="notif_admin@example.com",
+            password="TestPassword123!",
+            role="ADMIN",
+        )
+
+        self.bibliothecaire = User.objects.create_user(
+            username="notif_biblio",
+            email="notif_biblio@example.com",
+            password="TestPassword123!",
+            role="BIBLIOTHECAIRE",
+        )
+
+        self.categorie = Categorie.objects.create(
+            nom="Categorie notifications",
+            description="Categorie pour les tests",
+        )
+
+        self.document = Document.objects.create(
+            titre="Django et les notifications",
+            auteur="Auteur Test",
+            isbn="NOTIF-ISBN-001",
+            annee_publication=2025,
+            type_document=Document.TypeDocument.LIVRE,
+            description="Document de test",
+            categorie=self.categorie,
+        )
+
+        self.exemplaire = Exemplaire.objects.create(
+            code_inventaire="NOTIF-EX-001",
+            etat=Exemplaire.Etat.DISPONIBLE,
+            document=self.document,
+        )
+
+        self.exemplaire_2 = Exemplaire.objects.create(
+            code_inventaire="NOTIF-EX-002",
+            etat=Exemplaire.Etat.DISPONIBLE,
+            document=self.document,
+        )
+
+        ParametresBibliotheque.objects.create(
+            duree_emprunt=14,
+            tarif_penalite=Decimal("2.00"),
+        )
+
+        self.url_liste = reverse("api_notifications")
+        self.url_non_lues = reverse("api_notifications_non_lues")
+        self.url_tout_lu = reverse("api_notifications_tout_marquer_lu")
+
+    def creer_emprunt(
+        self,
+        abonne=None,
+        exemplaire=None,
+        statut=None,
+        date_limite=None,
+    ):
+
+        return Emprunt.objects.create(
+            abonne=abonne or self.abonne,
+            exemplaire=exemplaire or self.exemplaire,
+            statut=statut or Emprunt.Statut.DEMANDEE,
+            date_emprunt=timezone.now(),
+            date_limite=date_limite,
+            duree_appliquee=14,
+        )
+
+    def creer_notification(
+        self,
+        destinataire=None,
+        emprunt=None,
+        type_notification=None,
+        est_lue=False,
+    ):
+
+        return self.Notification.objects.create(
+            destinataire=destinataire or self.abonne,
+            emprunt=emprunt or self.creer_emprunt(),
+            type_notification=(
+                type_notification
+                or self.Notification.TypeNotification.DEMANDE
+            ),
+            titre="Notification de test",
+            message="Message de test",
+            est_lue=est_lue,
+            date_lecture=timezone.now() if est_lue else None,
+        )
+
+    # --------------------------------------------------------
+    # TEST 1 : Une demande notifie le personnel
+    # --------------------------------------------------------
+
+    def test_nouvelle_demande_notifie_le_personnel(self):
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.post(
+            reverse("api_demander_emprunt"),
+            {"exemplaire_id": self.exemplaire.pk},
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_201_CREATED,
+        )
+
+        notifications = self.Notification.objects.filter(
+            type_notification=self.Notification.TypeNotification.DEMANDE,
+        )
+
+        self.assertEqual(notifications.count(), 2)
+
+        self.assertTrue(
+            notifications.filter(destinataire=self.admin).exists()
+        )
+
+        self.assertTrue(
+            notifications.filter(
+                destinataire=self.bibliothecaire
+            ).exists()
+        )
+
+        self.assertFalse(
+            notifications.filter(
+                destinataire=self.autre_abonne
+            ).exists()
+        )
+
+    # --------------------------------------------------------
+    # TEST 2 : L'acceptation notifie le bon abonne
+    # --------------------------------------------------------
+
+    def test_acceptation_notifie_abonne(self):
+
+        emprunt = self.creer_emprunt()
+
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            reverse(
+                "api_accepter_emprunt",
+                kwargs={"pk": emprunt.pk},
+            ),
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        notification = self.Notification.objects.get(
+            emprunt=emprunt,
+            type_notification=self.Notification.TypeNotification.ACCEPTEE,
+        )
+
+        self.assertEqual(notification.destinataire, self.abonne)
+
+        self.assertFalse(
+            self.Notification.objects.filter(
+                emprunt=emprunt,
+                destinataire=self.autre_abonne,
+            ).exists()
+        )
+
+    # --------------------------------------------------------
+    # TEST 3 : Le refus notifie le bon abonne
+    # --------------------------------------------------------
+
+    def test_refus_notifie_abonne(self):
+
+        emprunt = self.creer_emprunt()
+
+        self.client.force_authenticate(user=self.bibliothecaire)
+
+        response = self.client.post(
+            reverse(
+                "api_refuser_emprunt",
+                kwargs={"pk": emprunt.pk},
+            ),
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        notification = self.Notification.objects.get(
+            emprunt=emprunt,
+            type_notification=self.Notification.TypeNotification.REFUSEE,
+        )
+
+        self.assertEqual(notification.destinataire, self.abonne)
+
+    # --------------------------------------------------------
+    # TEST 4 : Le retour notifie l'abonne
+    # --------------------------------------------------------
+
+    def test_retour_notifie_abonne(self):
+
+        emprunt = self.creer_emprunt(
+            statut=Emprunt.Statut.EN_COURS,
+            date_limite=timezone.localdate() + timedelta(days=5),
+        )
+
+        self.exemplaire.etat = Exemplaire.Etat.EMPRUNTE
+        self.exemplaire.save(update_fields=["etat"])
+
+        self.client.force_authenticate(user=self.bibliothecaire)
+
+        response = self.client.post(
+            reverse(
+                "api_retour_emprunt",
+                kwargs={"pk": emprunt.pk},
+            ),
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        notification = self.Notification.objects.get(
+            emprunt=emprunt,
+            type_notification=self.Notification.TypeNotification.RETOUR,
+        )
+
+        self.assertEqual(notification.destinataire, self.abonne)
+
+    # --------------------------------------------------------
+    # TEST 5 : Un utilisateur voit uniquement ses notifications
+    # --------------------------------------------------------
+
+    def test_liste_limitee_aux_notifications_personnelles(self):
+
+        emprunt = self.creer_emprunt()
+
+        self.creer_notification(
+            destinataire=self.abonne,
+            emprunt=emprunt,
+        )
+
+        self.creer_notification(
+            destinataire=self.autre_abonne,
+            emprunt=emprunt,
+        )
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.get(self.url_liste)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+
+        self.assertEqual(
+            response.data["results"][0]["titre"],
+            "Notification de test",
+        )
+
+    # --------------------------------------------------------
+    # TEST 6 : Filtrer les notifications non lues
+    # --------------------------------------------------------
+
+    def test_filtrage_notifications_non_lues(self):
+
+        emprunt = self.creer_emprunt()
+
+        self.creer_notification(
+            emprunt=emprunt,
+            est_lue=False,
+        )
+
+        self.creer_notification(
+            emprunt=emprunt,
+            est_lue=True,
+            type_notification=self.Notification.TypeNotification.ACCEPTEE,
+        )
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.get(
+            self.url_liste,
+            {"statut": "non_lues"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertFalse(response.data["results"][0]["est_lue"])
+
+    # --------------------------------------------------------
+    # TEST 7 : Filtrer les notifications lues
+    # --------------------------------------------------------
+
+    def test_filtrage_notifications_lues(self):
+
+        emprunt = self.creer_emprunt()
+
+        self.creer_notification(
+            emprunt=emprunt,
+            est_lue=True,
+        )
+
+        self.creer_notification(
+            emprunt=emprunt,
+            est_lue=False,
+            type_notification=self.Notification.TypeNotification.ACCEPTEE,
+        )
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.get(
+            self.url_liste,
+            {"statut": "lues"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertTrue(response.data["results"][0]["est_lue"])
+
+    # --------------------------------------------------------
+    # TEST 8 : Compter les notifications non lues
+    # --------------------------------------------------------
+
+    def test_compteur_notifications_non_lues(self):
+
+        emprunt = self.creer_emprunt()
+
+        self.creer_notification(
+            emprunt=emprunt,
+            est_lue=False,
+        )
+
+        self.creer_notification(
+            emprunt=emprunt,
+            est_lue=False,
+            type_notification=self.Notification.TypeNotification.ACCEPTEE,
+        )
+
+        self.creer_notification(
+            emprunt=emprunt,
+            est_lue=True,
+            type_notification=self.Notification.TypeNotification.REFUSEE,
+        )
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.get(self.url_non_lues)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["nombre_non_lues"], 2)
+
+    # --------------------------------------------------------
+    # TEST 9 : Marquer une notification comme lue
+    # --------------------------------------------------------
+
+    def test_marquer_notification_comme_lue(self):
+
+        notification = self.creer_notification()
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.post(
+            reverse(
+                "api_notification_marquer_lu",
+                kwargs={"pk": notification.pk},
+            ),
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        notification.refresh_from_db()
+
+        self.assertTrue(notification.est_lue)
+        self.assertIsNotNone(notification.date_lecture)
+
+    # --------------------------------------------------------
+    # TEST 10 : Marquer toutes les notifications comme lues
+    # --------------------------------------------------------
+
+    def test_marquer_toutes_notifications_comme_lues(self):
+
+        emprunt = self.creer_emprunt()
+
+        self.creer_notification(
+            emprunt=emprunt,
+            est_lue=False,
+        )
+
+        self.creer_notification(
+            emprunt=emprunt,
+            est_lue=False,
+            type_notification=self.Notification.TypeNotification.ACCEPTEE,
+        )
+
+        self.creer_notification(
+            emprunt=emprunt,
+            est_lue=True,
+            type_notification=self.Notification.TypeNotification.REFUSEE,
+        )
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.post(
+            self.url_tout_lu,
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["notifications_modifiees"], 2)
+
+        self.assertEqual(
+            self.Notification.objects.filter(
+                destinataire=self.abonne,
+                est_lue=False,
+            ).count(),
+            0,
+        )
+
+    # --------------------------------------------------------
+    # TEST 11 : Un utilisateur ne consulte pas la notification
+    # d'un autre utilisateur
+    # --------------------------------------------------------
+
+    def test_impossible_de_consulter_notification_autrui(self):
+
+        notification = self.creer_notification(
+            destinataire=self.autre_abonne,
+        )
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.get(
+            reverse(
+                "api_notification_detail",
+                kwargs={"pk": notification.pk},
+            )
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    # --------------------------------------------------------
+    # TEST 12 : Un utilisateur ne marque pas la notification
+    # d'un autre utilisateur comme lue
+    # --------------------------------------------------------
+
+    def test_impossible_de_marquer_notification_autrui(self):
+
+        notification = self.creer_notification(
+            destinataire=self.autre_abonne,
+        )
+
+        self.client.force_authenticate(user=self.abonne)
+
+        response = self.client.post(
+            reverse(
+                "api_notification_marquer_lu",
+                kwargs={"pk": notification.pk},
+            ),
+            {},
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        notification.refresh_from_db()
+        self.assertFalse(notification.est_lue)
+
+    # --------------------------------------------------------
+    # TEST 13 : Protection contre les doublons
+    # --------------------------------------------------------
+
+    def test_creation_notification_sans_doublon(self):
+
+        from .notifications import creer_notification
+
+        emprunt = self.creer_emprunt()
+
+        type_notification = self.Notification.TypeNotification.DEMANDE
+
+        premiere, premiere_creee = creer_notification(
+            destinataire=self.admin,
+            emprunt=emprunt,
+            type_notification=type_notification,
+            titre="Nouvelle demande",
+            message="Une demande a ete creee.",
+        )
+
+        deuxieme, deuxieme_creee = creer_notification(
+            destinataire=self.admin,
+            emprunt=emprunt,
+            type_notification=type_notification,
+            titre="Nouvelle demande",
+            message="Une demande a ete creee.",
+        )
+
+        self.assertTrue(premiere_creee)
+        self.assertFalse(deuxieme_creee)
+        self.assertEqual(premiere.pk, deuxieme.pk)
+
+        self.assertEqual(
+            self.Notification.objects.filter(
+                destinataire=self.admin,
+                emprunt=emprunt,
+                type_notification=type_notification,
+            ).count(),
+            1,
+        )
+
+    # --------------------------------------------------------
+    # TEST 14 : Generation des rappels et retards
+    # --------------------------------------------------------
+
+    def test_generation_notifications_automatiques(self):
+
+        from .notifications import generer_notifications_automatiques
+
+        aujourd_hui = timezone.localdate()
+
+        emprunt_rappel = self.creer_emprunt(
+            exemplaire=self.exemplaire,
+            statut=Emprunt.Statut.EN_COURS,
+            date_limite=aujourd_hui + timedelta(days=1),
+        )
+
+        emprunt_retard = self.creer_emprunt(
+            exemplaire=self.exemplaire_2,
+            statut=Emprunt.Statut.EN_COURS,
+            date_limite=aujourd_hui - timedelta(days=2),
+        )
+
+        resultat = generer_notifications_automatiques(
+            date_reference=aujourd_hui,
+        )
+
+        self.assertEqual(resultat["rappels_crees"], 1)
+        self.assertEqual(resultat["retards_crees"], 1)
+
+        self.assertTrue(
+            self.Notification.objects.filter(
+                emprunt=emprunt_rappel,
+                destinataire=self.abonne,
+                type_notification=self.Notification.TypeNotification.RAPPEL,
+            ).exists()
+        )
+
+        self.assertTrue(
+            self.Notification.objects.filter(
+                emprunt=emprunt_retard,
+                destinataire=self.abonne,
+                type_notification=self.Notification.TypeNotification.RETARD,
+            ).exists()
+        )
+
+    # --------------------------------------------------------
+    # TEST 15 : La generation automatique ne cree pas de doublons
+    # --------------------------------------------------------
+
+    def test_generation_automatique_sans_doublons(self):
+
+        from .notifications import generer_notifications_automatiques
+
+        aujourd_hui = timezone.localdate()
+
+        emprunt = self.creer_emprunt(
+            statut=Emprunt.Statut.EN_COURS,
+            date_limite=aujourd_hui + timedelta(days=1),
+        )
+
+        premier_resultat = generer_notifications_automatiques(
+            date_reference=aujourd_hui,
+        )
+
+        deuxieme_resultat = generer_notifications_automatiques(
+            date_reference=aujourd_hui,
+        )
+
+        self.assertEqual(premier_resultat["rappels_crees"], 1)
+        self.assertEqual(deuxieme_resultat["rappels_crees"], 0)
+
+        self.assertEqual(
+            self.Notification.objects.filter(
+                emprunt=emprunt,
+                type_notification=self.Notification.TypeNotification.RAPPEL,
+            ).count(),
+            1,
+        )

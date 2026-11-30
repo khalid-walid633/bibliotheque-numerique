@@ -1,9 +1,11 @@
+
 from drf_spectacular.utils import extend_schema_field
 from django.db import transaction
 
 from rest_framework import serializers
 
 from .models import Emprunt, Exemplaire, Penalite
+from .notifications import notifier_nouvelle_demande
 
 
 class PenaliteSerializer(serializers.ModelSerializer):
@@ -116,5 +118,7 @@ class EmpruntCreateSerializer(serializers.Serializer):
                 exemplaire=exemplaire,
                 statut=Emprunt.Statut.DEMANDEE,
             )
+
+            notifier_nouvelle_demande(emprunt)
 
             return emprunt

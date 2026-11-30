@@ -13,6 +13,11 @@ from .models import (
     ParametresBibliotheque,
 )
 
+from .notifications import (
+    notifier_acceptation,
+    notifier_retour,
+)
+
 
 def obtenir_parametres():
     parametres, created = ParametresBibliotheque.objects.get_or_create(
@@ -67,6 +72,7 @@ def valider_emprunt(emprunt_id, bibliothecaire, duree_jours=None):
         )
 
     maintenant = timezone.now()
+
     date_limite = maintenant.date() + timedelta(
         days=duree_jours
     )
@@ -88,7 +94,10 @@ def valider_emprunt(emprunt_id, bibliothecaire, duree_jours=None):
     )
 
     exemplaire.etat = Exemplaire.Etat.EMPRUNTE
+
     exemplaire.save(update_fields=["etat"])
+
+    notifier_acceptation(emprunt)
 
     return emprunt
 
@@ -124,6 +133,7 @@ def enregistrer_retour(emprunt_id, bibliothecaire):
     )
 
     exemplaire.etat = Exemplaire.Etat.DISPONIBLE
+
     exemplaire.save(update_fields=["etat"])
 
     if emprunt.date_limite:
@@ -147,5 +157,7 @@ def enregistrer_retour(emprunt_id, bibliothecaire):
                     "montant": montant,
                 }
             )
+
+    notifier_retour(emprunt)
 
     return emprunt
