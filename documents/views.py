@@ -23,6 +23,7 @@ from .services import (
 from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
 from users.models import Utilisateur
+from datetime import timedelta
 
 @login_required
 def demander_emprunt(request):
@@ -355,6 +356,7 @@ def parametres_bibliotheque(request):
     )
 
 
+
 @login_required
 def statistiques_bibliotheque(request):
 
@@ -371,8 +373,12 @@ def statistiques_bibliotheque(request):
         )
 
     aujourd_hui = timezone.localdate()
+    dans_sept_jours = aujourd_hui + timedelta(days=7)
 
-    # Statistiques des emprunts
+    # ==========================================
+    # 1. STATISTIQUES DES EMPRUNTS
+    # ==========================================
+
     total_emprunts = Emprunt.objects.count()
 
     demandes_attente = Emprunt.objects.filter(
@@ -392,17 +398,58 @@ def statistiques_bibliotheque(request):
         date_limite__lt=aujourd_hui
     ).count()
 
-    # Statistiques financières
+    # Retours prévus dans les 7 prochains jours
+    retours_a_venir = (
+        Emprunt.objects.filter(
+            statut=Emprunt.Statut.EN_COURS,
+            date_limite__range=(aujourd_hui, dans_sept_jours)
+        )
+        .select_related("abonne", "exemplaire__document")
+        .order_by("date_limite")
+    )
+
+    nombre_retours_a_venir = retours_a_venir.count()
+
+    # ==========================================
+    # 2. STATISTIQUES FINANCIÈRES
+    # ==========================================
+
     total_penalites = Penalite.objects.aggregate(
         total=Sum("montant")
-    )["total"] or 0
+    )["total"] or Decimal("0.00")
 
     nombre_penalites = Penalite.objects.count()
 
     total_jours_retard = Penalite.objects.aggregate(
         total=Sum("jours_retard")
     )["total"] or 0
-    # Évolution des pénalités par mois
+
+    # ==========================================
+    # 3. ÉVOLUTION MENSUELLE DES EMPRUNTS
+    # ==========================================
+
+    emprunts_par_mois = (
+        Emprunt.objects
+        .annotate(mois=TruncMonth("date_demande"))
+        .values("mois")
+        .annotate(total=Count("id"))
+        .order_by("mois")
+    )
+
+    labels_emprunts = [
+        item["mois"].strftime("%m/%Y")
+        for item in emprunts_par_mois
+    ]
+
+    valeurs_emprunts = [
+        item["total"]
+        for item in emprunts_par_mois
+    ]
+
+    # ==========================================
+    # 4. ÉVOLUTION MENSUELLE DES PÉNALITÉS
+    # ==========================================
+
     penalites_par_mois = (
         Penalite.objects
         .annotate(mois=TruncMonth("date_creation"))
@@ -421,17 +468,65 @@ def statistiques_bibliotheque(request):
         for item in penalites_par_mois
     ]
 
+    # ==========================================
+    # 5. TOP 5 DES DOCUMENTS LES PLUS EMPRUNTÉS
+    # ==========================================
+
+    documents_populaires = (
+        Emprunt.objects
+        .values("exemplaire__document__titre")
+        .annotate(nombre_emprunts=Count("id"))
+        .order_by("-nombre_emprunts")[:5]
+    )
+
+    # ==========================================
+    # 6. TOP 5 DES ABONNÉS LES PLUS ACTIFS
+    # ==========================================
+
+    abonnes_actifs = (
+        Emprunt.objects
+        .values("abonne__username")
+        .annotate(nombre_emprunts=Count("id"))
+        .order_by("-nombre_emprunts")[:5]
+    )
+
+    # ==========================================
+    # 7. DONNÉES POUR LES GRAPHIQUES
+    # ==========================================
+
+    repartition_emprunts = [
+        demandes_attente,
+        emprunts_actifs,
+        emprunts_termines,
+    ]
+
     context = {
+        # Emprunts
         "total_emprunts": total_emprunts,
         "demandes_attente": demandes_attente,
         "emprunts_actifs": emprunts_actifs,
         "emprunts_termines": emprunts_termines,
         "emprunts_retard": emprunts_retard,
+
+        # Retours
+        "retours_a_venir": retours_a_venir[:10],
+        "nombre_retours_a_venir": nombre_retours_a_venir,
+
+        # Pénalités
         "total_penalites": total_penalites,
         "nombre_penalites": nombre_penalites,
         "total_jours_retard": total_jours_retard,
-	    "labels_penalites": json.dumps(labels_penalites),
-	    "valeurs_penalites": json.dumps(valeurs_penalites),
+
+        # Graphiques
+        "labels_emprunts": json.dumps(labels_emprunts),
+        "valeurs_emprunts": json.dumps(valeurs_emprunts),
+        "labels_penalites": json.dumps(labels_penalites),
+        "valeurs_penalites": json.dumps(valeurs_penalites),
+        "repartition_emprunts": json.dumps(repartition_emprunts),
+
+        # Classements
+        "documents_populaires": documents_populaires,
+        "abonnes_actifs": abonnes_actifs,
     }
 
     return render(

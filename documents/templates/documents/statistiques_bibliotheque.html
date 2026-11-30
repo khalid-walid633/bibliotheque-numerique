@@ -9,7 +9,8 @@
 <style>
     .stat-card-label {
         color: var(--text-muted);
-        margin-bottom: 0.5rem;
+        font-size: 0.9rem;
+        margin-bottom: 0.6rem;
     }
 
     .stat-card-value {
@@ -17,37 +18,60 @@
         margin-bottom: 0;
     }
 
+    .stat-icon {
+        width: 46px;
+        height: 46px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        font-size: 1.35rem;
+    }
+
     .chart-container {
         position: relative;
         width: 100%;
-        max-width: 650px;
-        margin: 0 auto;
+        height: 320px;
+    }
+
+    .table td, .table th {
+        vertical-align: middle;
+    }
+
+    .section-description {
+        color: var(--text-muted);
+        font-size: 0.9rem;
     }
 </style>
 {% endblock %}
 
 {% block content %}
 
-<!-- En-tête de la page -->
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-    <div>
-        <h2 class="fw-bold mb-2">Statistiques de la bibliothèque</h2>
-        <p class="text-muted mb-0">
-            Vue générale des emprunts et des pénalités
-        </p>
-    </div>
+<!-- En-tête -->
+<div class="mb-4">
+    <h2 class="fw-bold mb-2">Analyse de la bibliothèque</h2>
+    <p class="text-muted mb-0">
+        Suivi des emprunts, des pénalités et de l'activité des abonnés.
+    </p>
 </div>
 
-<!-- Statistiques des emprunts -->
-<h4 class="fw-bold mb-3">Statistiques des emprunts</h4>
+<!-- Indicateurs des emprunts -->
+<h4 class="fw-bold mb-3">Vue générale des emprunts</h4>
 
 <div class="row g-4 mb-5">
 
     <div class="col-md-6 col-xl-4">
         <div class="card h-100">
             <div class="card-body p-4">
-                <p class="stat-card-label">Total des emprunts</p>
-                <h2 class="stat-card-value">{{ total_emprunts }}</h2>
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="stat-card-label">Total des emprunts</p>
+                        <h2 class="stat-card-value">{{ total_emprunts }}</h2>
+                    </div>
+                    <div class="stat-icon bg-primary-subtle text-primary">
+                        <i class="bi bi-journal-bookmark"></i>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -55,8 +79,15 @@
     <div class="col-md-6 col-xl-4">
         <div class="card h-100">
             <div class="card-body p-4">
-                <p class="stat-card-label">Demandes en attente</p>
-                <h2 class="stat-card-value">{{ demandes_attente }}</h2>
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="stat-card-label">Demandes en attente</p>
+                        <h2 class="stat-card-value">{{ demandes_attente }}</h2>
+                    </div>
+                    <div class="stat-icon bg-info-subtle text-info">
+                        <i class="bi bi-hourglass-split"></i>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -64,8 +95,15 @@
     <div class="col-md-6 col-xl-4">
         <div class="card h-100">
             <div class="card-body p-4">
-                <p class="stat-card-label">Emprunts en cours</p>
-                <h2 class="stat-card-value">{{ emprunts_actifs }}</h2>
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="stat-card-label">Emprunts en cours</p>
+                        <h2 class="stat-card-value">{{ emprunts_actifs }}</h2>
+                    </div>
+                    <div class="stat-icon bg-primary-subtle text-primary">
+                        <i class="bi bi-arrow-left-right"></i>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -73,8 +111,15 @@
     <div class="col-md-6 col-xl-4">
         <div class="card h-100">
             <div class="card-body p-4">
-                <p class="stat-card-label">Emprunts terminés</p>
-                <h2 class="stat-card-value">{{ emprunts_termines }}</h2>
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="stat-card-label">Emprunts terminés</p>
+                        <h2 class="stat-card-value">{{ emprunts_termines }}</h2>
+                    </div>
+                    <div class="stat-icon bg-success-subtle text-success">
+                        <i class="bi bi-check-circle"></i>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -82,8 +127,31 @@
     <div class="col-md-6 col-xl-4">
         <div class="card h-100">
             <div class="card-body p-4">
-                <p class="stat-card-label">Emprunts en retard</p>
-                <h2 class="stat-card-value text-danger">{{ emprunts_retard }}</h2>
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="stat-card-label">Emprunts en retard</p>
+                        <h2 class="stat-card-value text-danger">{{ emprunts_retard }}</h2>
+                    </div>
+                    <div class="stat-icon bg-danger-subtle text-danger">
+                        <i class="bi bi-exclamation-triangle"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-4">
+        <div class="card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="stat-card-label">Retours dans les 7 jours</p>
+                        <h2 class="stat-card-value">{{ nombre_retours_a_venir }}</h2>
+                    </div>
+                    <div class="stat-icon bg-warning-subtle text-warning">
+                        <i class="bi bi-calendar-check"></i>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -95,7 +163,7 @@
 
 <div class="row g-4 mb-5">
 
-    <div class="col-md-6 col-xl-4">
+    <div class="col-md-4">
         <div class="card h-100">
             <div class="card-body p-4">
                 <p class="stat-card-label">Total des pénalités</p>
@@ -106,7 +174,7 @@
         </div>
     </div>
 
-    <div class="col-md-6 col-xl-4">
+    <div class="col-md-4">
         <div class="card h-100">
             <div class="card-body p-4">
                 <p class="stat-card-label">Nombre de pénalités</p>
@@ -115,7 +183,7 @@
         </div>
     </div>
 
-    <div class="col-md-6 col-xl-4">
+    <div class="col-md-4">
         <div class="card h-100">
             <div class="card-body p-4">
                 <p class="stat-card-label">Total des jours de retard</p>
@@ -126,35 +194,184 @@
 
 </div>
 
-<!-- Graphique : répartition des emprunts -->
-<div class="card mb-4">
-    <div class="card-header p-3">
-        <h5 class="fw-bold mb-0">
-            <i class="bi bi-pie-chart me-2"></i>
-            Répartition des emprunts
-        </h5>
-    </div>
+<!-- Graphiques -->
+<h4 class="fw-bold mb-3">Analyse graphique</h4>
 
-    <div class="card-body p-4">
-        <div class="chart-container">
-            <canvas id="empruntsChart"></canvas>
+<div class="row g-4 mb-5">
+
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header p-3">
+                <h5 class="fw-bold mb-0">Répartition des emprunts</h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="chart-container">
+                    <canvas id="empruntsChart"></canvas>
+                </div>
+            </div>
         </div>
     </div>
+
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header p-3">
+                <h5 class="fw-bold mb-0">Évolution mensuelle des emprunts</h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="chart-container">
+                    <canvas id="evolutionEmpruntsChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header p-3">
+                <h5 class="fw-bold mb-0">Évolution mensuelle des pénalités</h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="chart-container">
+                    <canvas id="penalitesChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
 </div>
 
-<!-- Graphique : évolution des pénalités -->
-<div class="card">
-    <div class="card-header p-3">
-        <h5 class="fw-bold mb-0">
-            <i class="bi bi-bar-chart-line me-2"></i>
-            Évolution des pénalités par mois
-        </h5>
+<!-- Classements -->
+<h4 class="fw-bold mb-3">Activité de la bibliothèque</h4>
+
+<div class="row g-4 mb-5">
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header p-3">
+                <h5 class="fw-bold mb-1">Documents les plus empruntés</h5>
+                <p class="section-description mb-0">
+                    Les cinq documents les plus demandés.
+                </p>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Document</th>
+                            <th class="text-end pe-4">Emprunts</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for document in documents_populaires %}
+                        <tr>
+                            <td class="ps-4 fw-semibold">
+                                {{ document.exemplaire__document__titre }}
+                            </td>
+                            <td class="text-end pe-4">
+                                <span class="badge bg-primary-subtle text-primary">
+                                    {{ document.nombre_emprunts }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="2" class="text-center text-muted py-4">
+                                Aucun emprunt enregistré.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
-    <div class="card-body p-4">
-        <div class="chart-container">
-            <canvas id="penalitesChart"></canvas>
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header p-3">
+                <h5 class="fw-bold mb-1">Abonnés les plus actifs</h5>
+                <p class="section-description mb-0">
+                    Les cinq abonnés ayant effectué le plus d'emprunts.
+                </p>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Abonné</th>
+                            <th class="text-end pe-4">Emprunts</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for abonne in abonnes_actifs %}
+                        <tr>
+                            <td class="ps-4 fw-semibold">
+                                <i class="bi bi-person-circle me-2 text-muted"></i>
+                                {{ abonne.abonne__username }}
+                            </td>
+                            <td class="text-end pe-4">
+                                <span class="badge bg-success-subtle text-success">
+                                    {{ abonne.nombre_emprunts }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="2" class="text-center text-muted py-4">
+                                Aucun abonné avec des emprunts.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
+    </div>
+
+</div>
+
+<!-- Retours à venir -->
+<div class="card">
+    <div class="card-header p-3">
+        <h5 class="fw-bold mb-1">Retours prévus prochainement</h5>
+        <p class="section-description mb-0">
+            Emprunts dont la date limite est prévue dans les sept prochains jours.
+        </p>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-4">Abonné</th>
+                    <th>Document</th>
+                    <th>Date limite</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for emprunt in retours_a_venir %}
+                <tr>
+                    <td class="ps-4 fw-semibold">
+                        {{ emprunt.abonne.username }}
+                    </td>
+                    <td>
+                        {{ emprunt.exemplaire.document.titre }}
+                    </td>
+                    <td>
+                        {{ emprunt.date_limite|date:"d/m/Y" }}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="3" class="text-center text-muted py-4">
+                        Aucun retour prévu dans les sept prochains jours.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
 
@@ -163,10 +380,34 @@
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-<script>
-    const empruntsCanvas = document.getElementById("empruntsChart");
+{{ repartition_emprunts|json_script:"repartition-emprunts-data" }}
+{{ labels_emprunts|json_script:"labels-emprunts-data" }}
+{{ valeurs_emprunts|json_script:"valeurs-emprunts-data" }}
+{{ labels_penalites|json_script:"labels-penalites-data" }}
+{{ valeurs_penalites|json_script:"valeurs-penalites-data" }}
 
-    new Chart(empruntsCanvas, {
+<script>
+    const repartition = JSON.parse(
+        document.getElementById("repartition-emprunts-data").textContent
+    );
+
+    const labelsEmprunts = JSON.parse(
+        document.getElementById("labels-emprunts-data").textContent
+    );
+
+    const valeursEmprunts = JSON.parse(
+        document.getElementById("valeurs-emprunts-data").textContent
+    );
+
+    const labelsPenalites = JSON.parse(
+        document.getElementById("labels-penalites-data").textContent
+    );
+
+    const valeursPenalites = JSON.parse(
+        document.getElementById("valeurs-penalites-data").textContent
+    );
+
+    new Chart(document.getElementById("empruntsChart"), {
         type: "doughnut",
         data: {
             labels: [
@@ -175,16 +416,13 @@
                 "Emprunts terminés"
             ],
             datasets: [{
-                data: [
-                    {{ demandes_attente }},
-                    {{ emprunts_actifs }},
-                    {{ emprunts_termines }}
-                ]
+                data: repartition,
+                borderWidth: 2
             }]
         },
         options: {
             responsive: true,
-            maintainAspectRatio: true,
+            maintainAspectRatio: false,
             plugins: {
                 legend: {
                     position: "bottom"
@@ -193,21 +431,45 @@
         }
     });
 
-    const penalitesCanvas = document.getElementById("penalitesChart");
+    new Chart(document.getElementById("evolutionEmpruntsChart"), {
+        type: "line",
+        data: {
+            labels: labelsEmprunts,
+            datasets: [{
+                label: "Nombre d'emprunts",
+                data: valeursEmprunts,
+                tension: 0.3,
+                fill: false,
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        precision: 0
+                    }
+                }
+            }
+        }
+    });
 
-    new Chart(penalitesCanvas, {
+    new Chart(document.getElementById("penalitesChart"), {
         type: "bar",
         data: {
-            labels: {{ labels_penalites|safe }},
+            labels: labelsPenalites,
             datasets: [{
                 label: "Pénalités (DH)",
-                data: {{ valeurs_penalites|safe }},
+                data: valeursPenalites,
                 borderWidth: 1
             }]
         },
         options: {
             responsive: true,
-            maintainAspectRatio: true,
+            maintainAspectRatio: false,
             scales: {
                 y: {
                     beginAtZero: true
