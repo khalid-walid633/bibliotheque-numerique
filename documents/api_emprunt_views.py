@@ -1,5 +1,3 @@
-from .notifications import notifier_refus
-from django.db import transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
 
@@ -11,7 +9,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
 from .models import Emprunt
-from .api_permissions import (
+from users.api_permissions import (
     IsAbonne,
     IsAdminOrBibliothecaire,
     IsOwnerOrStaff,
@@ -23,6 +21,7 @@ from .api_emprunt_serializers import (
 )
 from .services import (
     valider_emprunt,
+    refuser_emprunt,
     enregistrer_retour,
 )
 
@@ -47,17 +46,12 @@ class EmpruntListAPIView(generics.ListAPIView):
             "penalite"
         ).order_by("-date_demande")
 
-        role = self.request.user.role
-
-        if role in ["ADMIN", "BIBLIOTHECAIRE"]:
+        if self.request.user.est_personnel:
             return queryset
 
-        if role == "ABONNE":
-            return queryset.filter(
-                abonne=self.request.user
-            )
-
-        return queryset.none()
+        return queryset.filter(
+            abonne=self.request.user
+        )
 
 
 class EmpruntCreateAPIView(generics.CreateAPIView):
@@ -110,10 +104,7 @@ class EmpruntDetailAPIView(generics.RetrieveAPIView):
             "penalite"
         )
 
-        if self.request.user.role in [
-            "ADMIN",
-            "BIBLIOTHECAIRE",
-        ]:
+        if self.request.user.est_personnel:
             return queryset
 
         return queryset.filter(
@@ -198,33 +189,19 @@ class RefuserEmpruntAPIView(EmpruntActionAPIView):
     )
     def post(self, request, pk):
 
-        with transaction.atomic():
+        emprunt = self.get_emprunt(pk)
 
-            emprunt = get_object_or_404(
-                Emprunt.objects.select_for_update(),
-                pk=pk,
+        try:
+            emprunt = refuser_emprunt(
+                emprunt_id=emprunt.pk,
+                bibliothecaire=request.user,
             )
 
-            if emprunt.statut != Emprunt.Statut.DEMANDEE:
-                return Response(
-                    {
-                        "detail": (
-                            "Cette demande n'est pas en attente."
-                        )
-                    },
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-
-            emprunt.statut = Emprunt.Statut.REFUSEE
-            emprunt.bibliothecaire = request.user
-
-            emprunt.save(
-                update_fields=[
-                    "statut",
-                    "bibliothecaire",
-                ]
+        except DjangoValidationError as erreur:
+            return Response(
+                {"detail": str(erreur.messages[0])},
+                status=status.HTTP_400_BAD_REQUEST
             )
-            notifier_refus(emprunt)
 
         emprunt = self.get_emprunt(pk)
 

@@ -15,8 +15,13 @@ from .models import (
 
 from .notifications import (
     notifier_acceptation,
+    notifier_nouvelle_demande,
+    notifier_refus,
     notifier_retour,
 )
+
+# Nombre maximum de demandes + emprunts actifs pour un même abonné
+MAX_EMPRUNTS_ACTIFS = 3
 
 
 def obtenir_parametres():
@@ -28,6 +33,81 @@ def obtenir_parametres():
         }
     )
     return parametres
+
+
+@transaction.atomic
+def creer_demande(abonne, exemplaire_id):
+    """
+    Un abonné demande un exemplaire disponible.
+    Utilisée par la page web ET par l'API (mêmes règles partout).
+    """
+
+    try:
+        exemplaire = Exemplaire.objects.select_for_update().filter(
+            pk=exemplaire_id
+        ).first()
+    except (ValueError, TypeError):
+        exemplaire = None
+
+    if exemplaire is None or exemplaire.etat != Exemplaire.Etat.DISPONIBLE:
+        raise ValidationError(
+            "Cet exemplaire est introuvable ou indisponible."
+        )
+
+    en_attente_ou_en_cours = Emprunt.objects.filter(
+        abonne=abonne,
+        statut__in=[
+            Emprunt.Statut.DEMANDEE,
+            Emprunt.Statut.EN_COURS,
+        ],
+    )
+
+    if en_attente_ou_en_cours.count() >= MAX_EMPRUNTS_ACTIFS:
+        raise ValidationError(
+            f"Vous avez déjà {MAX_EMPRUNTS_ACTIFS} demandes ou "
+            "emprunts en cours (maximum autorisé)."
+        )
+
+    if en_attente_ou_en_cours.filter(
+        exemplaire__document=exemplaire.document
+    ).exists():
+        raise ValidationError(
+            "Vous avez déjà une demande ou un emprunt en cours "
+            "pour ce document."
+        )
+
+    emprunt = Emprunt.objects.create(
+        abonne=abonne,
+        exemplaire=exemplaire,
+        statut=Emprunt.Statut.DEMANDEE,
+    )
+
+    notifier_nouvelle_demande(emprunt)
+
+    return emprunt
+
+
+@transaction.atomic
+def refuser_emprunt(emprunt_id, bibliothecaire):
+    """Le personnel refuse une demande en attente."""
+
+    emprunt = Emprunt.objects.select_for_update().get(
+        pk=emprunt_id
+    )
+
+    if emprunt.statut != Emprunt.Statut.DEMANDEE:
+        raise ValidationError(
+            "Cette demande n'est pas en attente."
+        )
+
+    emprunt.statut = Emprunt.Statut.REFUSEE
+    emprunt.bibliothecaire = bibliothecaire
+
+    emprunt.save(update_fields=["statut", "bibliothecaire"])
+
+    notifier_refus(emprunt)
+
+    return emprunt
 
 
 @transaction.atomic

@@ -1,9 +1,7 @@
 import json
 from django.db.models.functions import TruncMonth
-from django.http import HttpResponseForbidden
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from decimal import Decimal, InvalidOperation
@@ -16,44 +14,34 @@ from .models import (
     ParametresBibliotheque,
 ) 
 from .services import (
+    creer_demande,
     valider_emprunt,
+    refuser_emprunt,
     enregistrer_retour,
     obtenir_parametres,
 )
 from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
+from users.decorators import abonne_requis, admin_requis, personnel_requis
 from users.models import Utilisateur
 from datetime import timedelta
 
-@login_required
+@abonne_requis
 def demander_emprunt(request):
     if request.method == "POST":
-        exemplaire_id = request.POST.get("exemplaire")
-
         try:
-            exemplaire = Exemplaire.objects.get(
-                pk=exemplaire_id,
-                etat=Exemplaire.Etat.DISPONIBLE
-            )
-
-            Emprunt.objects.create(
+            creer_demande(
                 abonne=request.user,
-                exemplaire=exemplaire,
-                statut=Emprunt.Statut.DEMANDEE
+                exemplaire_id=request.POST.get("exemplaire"),
             )
-
             messages.success(
                 request,
                 "Votre demande d'emprunt a été enregistrée."
             )
-
             return redirect("demander_emprunt")
 
-        except Exemplaire.DoesNotExist:
-            messages.error(
-                request,
-                "Exemplaire introuvable ou indisponible."
-            )
+        except ValidationError as erreur:
+            messages.error(request, " ".join(erreur.messages))
 
     exemplaires = Exemplaire.objects.filter(
         etat=Exemplaire.Etat.DISPONIBLE
@@ -66,7 +54,7 @@ def demander_emprunt(request):
     )
 
 
-@login_required
+@abonne_requis
 def mes_emprunts(request):
     emprunts = Emprunt.objects.filter(
         abonne=request.user
@@ -78,19 +66,8 @@ def mes_emprunts(request):
         {"emprunts": emprunts}
     )
 
-@login_required
+@personnel_requis
 def gestion_emprunts(request):
-    if not (
-        request.user.is_superuser
-        or request.user.role in [
-            Utilisateur.Role.ADMIN,
-            Utilisateur.Role.BIBLIOTHECAIRE
-        ]
-    ):
-        return HttpResponseForbidden(
-            "Accès réservé au bibliothécaire."
-        )
-
     if request.method == "POST":
         emprunt_id = request.POST.get("emprunt_id")
         action = request.POST.get("action")
@@ -106,44 +83,36 @@ def gestion_emprunts(request):
                     f"Le retour de l'emprunt #{emprunt_id} a été enregistré."
                 )
 
-            else:
-                emprunt = Emprunt.objects.get(
-                    pk=emprunt_id,
-                    statut=Emprunt.Statut.DEMANDEE
+            elif action == "accepter":
+                valider_emprunt(
+                    emprunt_id=emprunt_id,
+                    bibliothecaire=request.user
+                )
+                messages.success(
+                    request,
+                    f"La demande #{emprunt_id} a été acceptée."
                 )
 
-                if action == "accepter":
-                    valider_emprunt(
-                        emprunt_id=emprunt.pk,
-                        bibliothecaire=request.user,
-                        duree_jours=14
-                    )
-                    messages.success(
-                        request,
-                        f"La demande #{emprunt.pk} a été acceptée."
-                    )
+            elif action == "refuser":
+                refuser_emprunt(
+                    emprunt_id=emprunt_id,
+                    bibliothecaire=request.user
+                )
+                messages.success(
+                    request,
+                    f"La demande #{emprunt_id} a été refusée."
+                )
 
-                elif action == "refuser":
-                    emprunt.statut = Emprunt.Statut.REFUSEE
-                    emprunt.bibliothecaire = request.user
-                    emprunt.save(
-                        update_fields=["statut", "bibliothecaire"]
-                    )
-                    messages.success(
-                        request,
-                        f"La demande #{emprunt.pk} a été refusée."
-                    )
+            else:
+                messages.error(request, "Action invalide.")
 
-                else:
-                    messages.error(request, "Action invalide.")
-
-        except Emprunt.DoesNotExist:
+        except (Emprunt.DoesNotExist, ValueError, TypeError):
             messages.error(
                 request,
                 "Demande introuvable ou déjà traitée."
             )
         except ValidationError as erreur:
-            messages.error(request, str(erreur))
+            messages.error(request, " ".join(erreur.messages))
 
         return redirect("gestion_emprunts")
 
@@ -180,29 +149,43 @@ def gestion_emprunts(request):
 def catalogue(request):
     documents = Document.objects.select_related(
         "categorie"
-    ).all().order_by("titre")
+    ).order_by("titre")
 
+    # Critères de recherche lus dans l'URL (?q=...&auteur=...)
     recherche = request.GET.get("q", "").strip()
-    categorie_id = request.GET.get("categorie", "")
+    auteur = request.GET.get("auteur", "").strip()
+    categorie_id = request.GET.get("categorie", "").strip()
+    type_document = request.GET.get("type_document", "").strip()
+    annee = request.GET.get("annee", "").strip()
 
     if recherche:
         documents = documents.filter(
-            titre__icontains=recherche
-        ) | documents.filter(
-            auteur__icontains=recherche
-        ) | documents.filter(
-            isbn__icontains=recherche
+            Q(titre__icontains=recherche)
+            | Q(auteur__icontains=recherche)
+            | Q(isbn__icontains=recherche)
+            | Q(categorie__nom__icontains=recherche)
         )
 
-    if categorie_id:
-        documents = documents.filter(
-            categorie_id=categorie_id
-        )
+    if auteur:
+        documents = documents.filter(auteur__icontains=auteur)
+
+    if categorie_id.isdigit():
+        documents = documents.filter(categorie_id=int(categorie_id))
+
+    if type_document in Document.TypeDocument.values:
+        documents = documents.filter(type_document=type_document)
+
+    if annee.isdigit():
+        documents = documents.filter(annee_publication=int(annee))
 
     categories = Categorie.objects.all().order_by("nom")
 
     paginator = Paginator(documents, 9)
     page_obj = paginator.get_page(request.GET.get("page"))
+
+    # Garde tous les critères dans les liens de pagination
+    parametres_url = request.GET.copy()
+    parametres_url.pop("page", None)
 
     return render(
         request,
@@ -210,16 +193,22 @@ def catalogue(request):
         {
             "page_obj": page_obj,
             "categories": categories,
+            "types_document": Document.TypeDocument.choices,
             "recherche": recherche,
+            "auteur": auteur,
+            "annee": annee,
             "categorie_selectionnee": categorie_id,
+            "type_selectionne": type_document,
+            "querystring": parametres_url.urlencode(),
         }
     )
 
 
 def detail_document(request, pk):
-    document = Document.objects.select_related(
-        "categorie"
-    ).get(pk=pk)
+    document = get_object_or_404(
+        Document.objects.select_related("categorie"),
+        pk=pk
+    )
 
     exemplaires = Exemplaire.objects.filter(
         document=document
@@ -238,19 +227,8 @@ def detail_document(request, pk):
             "disponibles": disponibles,
         }
     )
-@login_required
+@personnel_requis
 def tableau_bord(request):
-
-    if not (
-    request.user.is_superuser
-    or request.user.role in [
-        Utilisateur.Role.ADMIN,
-        Utilisateur.Role.BIBLIOTHECAIRE
-    ]
-):
-        return HttpResponseForbidden(
-            "Accès réservé au bibliothécaire."
-        )
 
     statistiques = {
         "documents": Document.objects.count(),
@@ -287,7 +265,7 @@ def tableau_bord(request):
         }
     )
 
-@login_required
+@abonne_requis
 def mes_penalites(request):
     emprunts = Emprunt.objects.filter(
         abonne=request.user,
@@ -311,18 +289,8 @@ def mes_penalites(request):
         }
     )
 
-@login_required
+@admin_requis
 def parametres_bibliotheque(request):
-    if not (
-        request.user.is_superuser
-        or request.user.role in [
-            Utilisateur.Role.ADMIN,
-            Utilisateur.Role.BIBLIOTHECAIRE,
-        ]
-    ):
-        return HttpResponseForbidden(
-            "Accès réservé au bibliothécaire ou à l'administrateur."
-        )
 
     parametres = obtenir_parametres()
 
@@ -357,20 +325,8 @@ def parametres_bibliotheque(request):
 
 
 
-@login_required
+@personnel_requis
 def statistiques_bibliotheque(request):
-
-    # Vérifier les autorisations
-    if not (
-        request.user.is_superuser
-        or request.user.role in [
-            Utilisateur.Role.ADMIN,
-            Utilisateur.Role.BIBLIOTHECAIRE,
-        ]
-    ):
-        return HttpResponseForbidden(
-            "Accès réservé au bibliothécaire ou à l'administrateur."
-        )
 
     aujourd_hui = timezone.localdate()
     dans_sept_jours = aujourd_hui + timedelta(days=7)

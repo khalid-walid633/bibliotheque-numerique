@@ -227,12 +227,27 @@
                 id="searchInput"
                 name="q"
                 class="form-control"
-                placeholder="Titre, auteur ou ISBN..."
+                placeholder="Titre, auteur, ISBN ou catégorie..."
                 value="{{ recherche }}"
             >
         </div>
 
-        <div class="col-md-4">
+        <div class="col-md-6">
+            <label for="authorInput" class="form-label fw-semibold">
+                Auteur
+            </label>
+
+            <input
+                type="text"
+                id="authorInput"
+                name="auteur"
+                class="form-control"
+                placeholder="Nom de l'auteur..."
+                value="{{ auteur }}"
+            >
+        </div>
+
+        <div class="col-md-3">
             <label for="categorySelect" class="form-label fw-semibold">
                 Catégorie
             </label>
@@ -258,7 +273,48 @@
             </select>
         </div>
 
-        <div class="col-md-2 d-flex align-items-end">
+        <div class="col-md-3">
+            <label for="typeSelect" class="form-label fw-semibold">
+                Type de document
+            </label>
+
+            <select
+                name="type_document"
+                id="typeSelect"
+                class="form-select"
+            >
+                <option value="">Tous les types</option>
+
+                {% for valeur, libelle in types_document %}
+                    <option
+                        value="{{ valeur }}"
+                        {% if type_selectionne == valeur %}selected{% endif %}
+                    >
+                        {{ libelle }}
+                    </option>
+                {% endfor %}
+
+            </select>
+        </div>
+
+        <div class="col-md-3">
+            <label for="yearInput" class="form-label fw-semibold">
+                Année de publication
+            </label>
+
+            <input
+                type="number"
+                id="yearInput"
+                name="annee"
+                class="form-control"
+                placeholder="Ex : 2024"
+                min="1000"
+                max="2100"
+                value="{{ annee }}"
+            >
+        </div>
+
+        <div class="col-md-3 d-flex align-items-end">
             <button class="btn btn-search w-100" type="submit">
                 <i class="bi bi-search me-1"></i>
                 Rechercher
@@ -378,7 +434,7 @@
                 </h3>
 
                 <p class="mb-0">
-                    Essayez de modifier votre recherche ou votre catégorie.
+                    Essayez de modifier vos critères de recherche.
                 </p>
 
             </div>
@@ -402,7 +458,7 @@
                 <li class="page-item">
                     <a
                         class="page-link"
-                        href="?q={{ recherche|urlencode }}&categorie={{ categorie_selectionnee }}&page={{ page_obj.previous_page_number }}"
+                        href="?{{ querystring }}&page={{ page_obj.previous_page_number }}"
                     >
                         <i class="bi bi-chevron-left me-1"></i>
                         Précédent
@@ -426,7 +482,7 @@
                 <li class="page-item">
                     <a
                         class="page-link"
-                        href="?q={{ recherche|urlencode }}&categorie={{ categorie_selectionnee }}&page={{ page_obj.next_page_number }}"
+                        href="?{{ querystring }}&page={{ page_obj.next_page_number }}"
                     >
                         Suivant
                         <i class="bi bi-chevron-right ms-1"></i>

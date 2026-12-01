@@ -1,11 +1,12 @@
 
 from drf_spectacular.utils import extend_schema_field
-from django.db import transaction
 
 from rest_framework import serializers
 
 from .models import Emprunt, Exemplaire, Penalite
-from .notifications import notifier_nouvelle_demande
+from django.core.exceptions import ValidationError as DjangoValidationError
+
+from .services import creer_demande
 
 
 class PenaliteSerializer(serializers.ModelSerializer):
@@ -97,28 +98,12 @@ class EmpruntCreateSerializer(serializers.Serializer):
 
     def create(self, validated_data):
 
-        with transaction.atomic():
-
-            exemplaire = Exemplaire.objects.select_for_update().filter(
-                pk=validated_data["exemplaire_id"]
-            ).first()
-
-            if (
-                exemplaire is None
-                or exemplaire.etat != Exemplaire.Etat.DISPONIBLE
-            ):
-                raise serializers.ValidationError({
-                    "exemplaire_id": (
-                        "Cet exemplaire n'est plus disponible."
-                    )
-                })
-
-            emprunt = Emprunt.objects.create(
+        try:
+            return creer_demande(
                 abonne=self.context["request"].user,
-                exemplaire=exemplaire,
-                statut=Emprunt.Statut.DEMANDEE,
+                exemplaire_id=validated_data["exemplaire_id"],
             )
-
-            notifier_nouvelle_demande(emprunt)
-
-            return emprunt
+        except DjangoValidationError as erreur:
+            raise serializers.ValidationError({
+                "exemplaire_id": erreur.messages
+            })

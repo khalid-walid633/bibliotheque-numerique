@@ -36,7 +36,7 @@
         <nav class="sidebar-nav">
 
             <!-- Tableau de bord : ADMIN et bibliothécaire -->
-            {% if request.user.is_authenticated and request.user.role == "ADMIN" or request.user.is_authenticated and request.user.is_staff or request.user.is_authenticated and request.user.role == "BIBLIOTHECAIRE" %}
+            {% if request.user.is_authenticated and request.user.est_personnel %}
 
             <a href="{% url 'tableau_bord' %}"
                class="nav-link-custom {% if request.resolver_match.url_name == 'tableau_bord' %}active{% endif %}">
@@ -54,7 +54,7 @@
             </a>
 
             <!-- Liens ADMIN et bibliothécaire -->
-            {% if request.user.is_authenticated and request.user.role == "ADMIN" or request.user.is_authenticated and request.user.is_staff or request.user.is_authenticated and request.user.role == "BIBLIOTHECAIRE" %}
+            {% if request.user.is_authenticated and request.user.est_personnel %}
 
             <a href="{% url 'gestion_emprunts' %}"
                class="nav-link-custom {% if request.resolver_match.url_name == 'gestion_emprunts' %}active{% endif %}">
@@ -74,16 +74,18 @@
                 <span>Abonnés</span>
             </a>
 
+            {% if request.user.est_admin %}
             <a href="{% url 'parametres_bibliotheque' %}"
                class="nav-link-custom {% if request.resolver_match.url_name == 'parametres_bibliotheque' %}active{% endif %}">
                 <i class="bi bi-gear"></i>
                 <span>Paramètres</span>
             </a>
+            {% endif %}
 
             {% endif %}
 
-            <!-- Liens personnels de l'ADMIN et des abonnés -->
-            {% if request.user.is_authenticated and request.user.role != "BIBLIOTHECAIRE" and not request.user.is_staff or request.user.is_authenticated and request.user.role == "ADMIN" %}
+            <!-- Liens des abonnés -->
+            {% if request.user.is_authenticated and request.user.est_abonne %}
 
             <a href="{% url 'mes_emprunts' %}"
                class="nav-link-custom {% if request.resolver_match.url_name == 'mes_emprunts' %}active{% endif %}">
@@ -101,17 +103,6 @@
                class="nav-link-custom {% if request.resolver_match.url_name == 'mes_penalites' %}active{% endif %}">
                 <i class="bi bi-cash-coin"></i>
                 <span>Mes pénalités</span>
-            </a>
-
-            {% endif %}
-
-            <!-- Liens personnels du bibliothécaire -->
-            {% if request.user.is_authenticated and request.user.role == "BIBLIOTHECAIRE" or request.user.is_authenticated and request.user.is_staff %}
-
-            <a href="{% url 'mes_emprunts' %}"
-               class="nav-link-custom {% if request.resolver_match.url_name == 'mes_emprunts' %}active{% endif %}">
-                <i class="bi bi-bookmark-check"></i>
-                <span>Mes emprunts</span>
             </a>
 
             {% endif %}
