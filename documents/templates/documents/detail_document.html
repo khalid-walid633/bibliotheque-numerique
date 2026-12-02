@@ -332,10 +332,21 @@
 
                 {% if disponibles > 0 %}
 
-                    <a href="{% url 'demander_emprunt' %}" class="detail-action">
-                        <i class="bi bi-journal-plus"></i>
-                        <span>Demander un emprunt</span>
-                    </a>
+                    {% if request.user.est_abonne %}
+
+                        <a href="{% url 'demander_emprunt' %}" class="detail-action">
+                            <i class="bi bi-journal-plus"></i>
+                            <span>Demander un emprunt</span>
+                        </a>
+
+                    {% elif not request.user.is_authenticated %}
+
+                        <a href="{% url 'login' %}?next={% url 'demander_emprunt' %}" class="detail-action">
+                            <i class="bi bi-box-arrow-in-right"></i>
+                            <span>Se connecter pour emprunter</span>
+                        </a>
+
+                    {% endif %}
 
                 {% else %}
 

@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("apres-connexion/", views.apres_connexion, name="apres_connexion"),
     path("catalogue/", views.catalogue, name="catalogue"),
     path(
     "catalogue/<int:pk>/",

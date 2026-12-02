@@ -149,7 +149,7 @@ STATICFILES_DIRS = [
 
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 AUTH_USER_MODEL = 'users.Utilisateur'
-LOGIN_REDIRECT_URL = "mes_emprunts"
+LOGIN_REDIRECT_URL = "apres_connexion"
 LOGOUT_REDIRECT_URL = "login"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"

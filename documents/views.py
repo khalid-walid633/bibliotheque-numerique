@@ -1,6 +1,7 @@
 import json
 from django.db.models.functions import TruncMonth
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, render, redirect
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -145,6 +146,15 @@ def gestion_emprunts(request):
         "today": timezone.localdate(),
     }
     )
+
+@login_required
+def apres_connexion(request):
+    """Apres la connexion : chaque role arrive sur sa propre page."""
+    if request.user.est_personnel:
+        return redirect("tableau_bord")
+
+    return redirect("mes_emprunts")
+
 
 def catalogue(request):
     documents = Document.objects.select_related(
