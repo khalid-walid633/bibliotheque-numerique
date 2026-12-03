@@ -62,6 +62,12 @@
                 <span>Gestion des emprunts</span>
             </a>
 
+            <a href="{% url 'admin:documents_document_changelist' %}"
+               class="nav-link-custom">
+                <i class="bi bi-journal-plus"></i>
+                <span>Gérer le catalogue</span>
+            </a>
+
             <a href="{% url 'statistiques_bibliotheque' %}"
                class="nav-link-custom {% if request.resolver_match.url_name == 'statistiques_bibliotheque' %}active{% endif %}">
                 <i class="bi bi-bar-chart"></i>
